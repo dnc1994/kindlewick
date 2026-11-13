@@ -60,6 +60,7 @@ button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
 #tip{position:fixed;display:none;padding:6px 8px;max-width:260px;pointer-events:none;z-index:9;font-size:18px}
 #banner{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:40px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);pointer-events:none;opacity:0;transition:opacity .3s}
 #banner small{display:block;font-size:20px;color:var(--line)}
+#cap{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);max-width:min(640px,86vw);text-align:center;font-style:italic;font-size:22px;color:var(--line);background:#1a1423c8;padding:4px 14px;pointer-events:none;opacity:0;transition:opacity .35s}
 #boss{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:320px;display:none;text-align:center;text-shadow:2px 2px 0 var(--ink)}
 #boss div{height:12px;border:2px solid var(--line);background:var(--ink)}#boss i{display:block;height:100%;background:var(--red)}
 #title{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#3b2f4a,#120e1b 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;text-align:center}
@@ -82,11 +83,13 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <button data-act="open:bag" data-tip="Your items. Eat or sell them here"><kbd>I</kbd> Bag</button>
 <button data-act="open:skills" data-tip="Spend skill points"><kbd>K</kbd> Skills</button>
 <button data-act="open:help" data-tip="Journal and controls"><kbd>H</kbd> Journal</button>
+<button id="wpn" data-act="wcycle" data-tip="Switch weapon. Make more at a Workbench."></button>
 <button id="autob" data-act="auto" data-tip="Auto-forage: Wick gathers and fights on its own. Any movement key takes back control."><kbd>T</kbd> Auto</button>
 <button id="muteb" data-act="mute" data-tip="Sound on/off"><kbd>M</kbd> Sound</button>
 </div>
 <div id="boss"><span id="bossn"></span><div><i id="bossf"></i></div></div>
 <div id="banner"></div>
+<div id="cap"></div>
 <div id="panel" class="box"><h2><span id="ptitle"></span><button data-act="close">X</button></h2><div id="pbody"></div></div>
 <div id="tip" class="box"></div>
 <div id="title">
@@ -494,7 +497,7 @@ function biomeOf(px, py) {
 function solid(map, tx, ty, fly) {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
   const t = map.tiles[ty * map.w + tx];
-  if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl)) return true; }
+  if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl) && !G.hop) return true; }
   else { if (t !== T_FLOOR && t !== T_SPIKE) return true; if (fly) return false; }
   return !!map.occ[ty * map.w + tx];
 }
@@ -687,7 +690,7 @@ function save() {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics }
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }
@@ -737,7 +740,7 @@ function breakNode(map, e, byWisp) {
     if (byWisp) { addItem(it, n, true); } else dropItem(map, it, n, e.x, e.y - 4);
   }
   if (Math.random() < .3) { if (byWisp) addItem('glow', 1, true); else dropItem(map, 'glow', rint(1, 2) * mult, e.x, e.y - 4); }
-  bump('m_' + (MAT[e.k] || 's')); if (e.k === 'star') bump('stars'); if (e.k === 'dig') bump('digs');
+  bump('m_' + (MAT[e.k] || 's')); if (e.k === 'star') bump('stars'); if (e.k === 'dig') { bump('digs'); if (!byWisp && Math.random() < .25) givePage(); }
   if (e.gild) { bump('gilds'); const g = rint(8, 15) * (1 + (e.plot !== undefined ? G.plots[e.plot].ring : 1)); if (byWisp) addItem('glow', g, true); else { dropItem(map, 'glow', g, e.x, e.y - 4); float(e.x, e.y - 24, 'GILDED!', '#f2c14e'); sfx('coin'); addBlaze(15); } }
   gainXP(d.xp * (byWisp ? .5 : 1) * (e.gild ? 3 : 1));
   if (map === G.map) { burst(e.x, e.y - 6, MATFX[MAT[e.k] || 's'][0], e.gild ? 24 : 12, 70); sfx('break'); if (!byWisp) { G.freeze = .035; G.shake = Math.max(G.shake, .08); addBlaze(3); } }
@@ -768,7 +771,7 @@ function mobDie(map, e) {
     for (const o of map.ents) if (o.t === 'mob' && !o.dead) { kill(map, o); burst(o.x, o.y - 5, ['#6f4a9c'], 8, 50); }
     put(map, { t: 'chest', tier, src: 'boss', open: false }, r.mx, r.my);
     put(map, { t: 'portal', tier: 4, exit: true }, r.mx, r.my - 2);
-    banner(d.n.toUpperCase() + ' FALLS', 'Claim your reward'); sfx('level'); G.shake = .6;
+    banner(d.n.toUpperCase() + ' FALLS', 'Claim your reward'); say(STORY.boss[e.k][1]); sfx('level'); G.shake = .6;
   }
 }
 function hitMob(map, e, dmg) {
@@ -785,11 +788,12 @@ function openChest(map, e) {
   dropItem(map, 'glow', Math.round([0, 60, 160, 400][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
   if (e.final) dunCleared(map, e);
+  if (e.src !== 'room' && e.src !== 'cache') givePage();
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
     const r = DUNGEONS[t].relic;
-    if (!G.p.relics[r]) { G.p.relics[r] = 1; G.p.hp = maxHP(); banner(t === 3 ? 'DAYBREAK' : RELICS[r].n.toUpperCase(), t === 3 ? 'The Gloom Heart is out. The land is yours to light.' : RELICS[r].d); toast('relic', 1, RELICS[r].n); }
+    if (!G.p.relics[r]) { G.p.relics[r] = 1; G.p.hp = maxHP(); banner(t === 3 ? 'DAYBREAK' : RELICS[r].n.toUpperCase(), t === 3 ? 'The Gloom Heart is out. The land is yours to light.' : RELICS[r].d); toast('relic', 1, RELICS[r].n); if (t === 3) say(STORY.end); }
   }
   UI.dirty = true;
 }
@@ -845,12 +849,9 @@ function doAction(e) {
     if (crit) { pw *= 2; bump('crits'); float(e.x, e.y - 22, 'CRIT!', '#f2c14e'); sfx('crit'); G.freeze = .04; }
     e.hp -= pw; e.hitT = G.time; matFx(e, crit ? 10 : 5); addBlaze(1);
     if (e.hp <= 0) breakNode(m, e);
-  } else if (e.t === 'mob') {
-    p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'blade'; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('swing');
-    const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
-    if (has('flare')) { for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 30) hitMob(m, o, dmg); }
-    else hitMob(m, e, dmg);
-  } else if (!fresh) return;
+    if (curW() === 'hammer') hammerNodes(e, pw);
+  } else if (e.t === 'mob') attack(e);
+  else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
   else if (e.t === 'build') UI.open('building', e);
   else if (e.t === 'wonder') UI.open('wonder', e);
@@ -884,7 +885,7 @@ function autoThink(dt) {
   if (p.hp <= maxHP() * .4) for (const f of ['berry', 'fruit', 'jam', 'stew']) if (count(f)) { eat(f); break; }
   let foe = null, fd = 64;
   for (const e of m.ents) if (e.t === 'mob' && !e.dead && MOBS[e.k].dmg) { const d = dist(e, p); if (d < fd) { fd = d; foe = e; } }
-  if (foe) { G.autoTg = foe; G.path = null; if (fd > 15) { r.ix = (foe.x - p.x) / fd; r.iy = (foe.y - p.y) / fd; } r.act = fd < 24; return r; }
+  if (foe) { G.autoTg = foe; G.path = null; if (fd > (ranged() ? 55 : 15)) { r.ix = (foe.x - p.x) / fd; r.iy = (foe.y - p.y) / fd; } r.act = fd < (ranged() ? 95 : 24); return r; }
   let tg = G.autoTg; if (tg && (tg.dead || tg.t === 'mob' || (tg.t === 'chest' && tg.open))) tg = G.autoTg = null;
   if (!tg) { G.autoT = (G.autoT || 0) - dt; if (G.autoT <= 0) { G.autoT = .6; const f = autoFind(); if (f) { G.autoTg = f.tg; G.path = f.path; G.stuck = 0; } } return r; }
   if (G.path && G.path.length) {
@@ -910,7 +911,7 @@ function updatePlayer(dt) {
   const f = Math.pow(.0005, dt); p.kx *= f; p.ky *= f;
   if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk * .5) !== Math.floor((p.walk - dt * 10) * .5)) { sfx('step'); G.fx.push({ x: p.x - ix * 3, y: p.y, vx: -ix * 8 + rnd(-4, 4), vy: -6, life: .3, col: '#f4ecd880', g: 0, sz: 2 }); } } else p.walk = 0;
   p.dashCd = (p.dashCd || 0) - dt;
-  if (p.dashT > 0) { p.dashT -= dt; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); dashFx(m); }
+  if (p.dashT > 0) { p.dashT -= dt; G.hop = p.hop; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); G.hop = false; dashFx(m); if (p.dashT <= 0 && p.hop) landHop(); }
   else {
     const ice = m.kind === 'over' && m.tiles[Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS)] === T_ICE, k = ice ? Math.min(1, dt * 1.7) : 1;
     p.vx = (p.vx || 0) + (ix * spd * (ice ? 1.25 : 1) - (p.vx || 0)) * k; p.vy = (p.vy || 0) + (iy * spd * (ice ? 1.25 : 1) - (p.vy || 0)) * k;
@@ -919,8 +920,10 @@ function updatePlayer(dt) {
   p.cd -= dt; p.swing -= dt; p.inv -= dt; G.phoenixT -= dt;
   p.target = auto ? (G.autoTg && Math.hypot(G.autoTg.x - p.x, G.autoTg.y - 6 - (p.y - 5)) < 26 ? G.autoTg : null) : findTarget(G.time - INP.mouseT < 2);
   if (act && !G.placing && !G.fish) {
-    if (p.target) { const t = p.target; if (p.cd <= 0 || (INP.pressed && t.t !== 'node' && t.t !== 'mob')) doAction(t); }
-    else if (p.cd <= 0) { p.swing = .2; p.cd = .3; p.tool = 'pick'; p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); }
+    const um = G.time - INP.mouseT < 2, t = p.target, rt = !ranged() ? null : auto ? (G.autoTg && G.autoTg.t === 'mob' ? G.autoTg : null) : rangedTarget(um);
+    if (rt && (!t || t.t === 'mob' || t.t === 'water' || (um ? Math.hypot(INP.wx - rt.x, INP.wy - rt.y + 5) < Math.hypot(INP.wx - t.x, INP.wy - t.y + 6) : MOBS[rt.k].dmg > 0))) { if (p.cd <= 0) shootAt(rt); }
+    else if (t) { if (p.cd <= 0 || (INP.pressed && t.t !== 'node' && t.t !== 'mob')) doAction(t); }
+    else if (p.cd <= 0) { if (curW() === 'bow' && !auto) shootAt(null); else { p.swing = .2; p.cd = .3; p.tool = curW() === 'blade' ? 'pick' : curW(); p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); } }
   }
   p.regen += dt; const rt = (has('wind') ? 3 : 6) * (p.relics.root ? .7 : 1);
   if (p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
@@ -944,7 +947,7 @@ function updateMob(e, dt, m) {
     vx = (dx / ds * s - dy / ds * sd * .6) * d.spd; vy = (dy / ds * s + dx / ds * sd * .6) * d.spd;
     e.cd -= dt; if (e.cd <= 0 && ds < 120) { e.cd = 2.4; shoot(e, dx / ds, dy / ds, 62, d.dmg, d.col); sfx('shoot'); }
   } else if (d.ai === 'boss') {
-    if (!e.woke) { e.woke = true; $('boss').style.display = 'block'; $('bossn').textContent = d.n; sfx('nope'); G.shake = .4; }
+    if (!e.woke) { e.woke = true; $('boss').style.display = 'block'; $('bossn').textContent = d.n; sfx('nope'); G.shake = .4; if (!m.dk && STORY.boss[e.k]) say(STORY.boss[e.k][0]); }
     vx = dx / ds * d.spd; vy = dy / ds * d.spd;
     e.cd -= dt; if (e.cd <= 0) { e.cd = e.hp < d.hp / 2 ? 1.9 : 2.8; const n = 6 + m.tier * 2, o = rnd(6.28); for (let i = 0; i < n; i++) shoot(e, Math.cos(o + i / n * 6.28), Math.sin(o + i / n * 6.28), 50, d.dmg, d.col); sfx('shoot'); }
     e.cd2 = (e.cd2 === undefined ? 5 : e.cd2) - dt;
@@ -969,7 +972,7 @@ function updateEnts(dt) {
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); pickSfx(); addBlaze(.15); }
       else if (e.age > 180) kill(m, e);
-    } else if (e.t === 'proj') {
+    } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
       e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
       if (Math.hypot(p.x - e.x, p.y - 5 - e.y) < 6) { hurt(e.dmg, e.x - e.vx, e.y - e.vy); kill(m, e); }
       else if (e.life <= 0 || solid(m, Math.floor(e.x / TS), Math.floor(e.y / TS), true)) { kill(m, e); burst(e.x, e.y, [e.col], 3, 30); }
@@ -982,9 +985,10 @@ function updateEnts(dt) {
   }
 }
 // ---------- buildings, wisps, idle production ----------
-function tickBuilds(dt, off) {
-  const p = G.p, dawn = p.relics.dawn ? 2 : 1;
+function tickBuilds(dt0, off) {
+  const p = G.p, dawn = p.relics.dawn ? 2 : 1; if (off) relight();
   for (const b of G.builds) {
+    const dt = dt0 * (b.lit ? 1.5 : 1);
     const d = BUILD[b.k], plot = plotAt(b.tx, b.ty), vis = !off && G.map === G.over;
     if (d.kind === 'craft') {
       if (!b.q.length) continue;
@@ -1077,7 +1081,7 @@ function place(k, tx, ty) {
   }
   if (k === 'path' && m.path[i]) { m.path[i] = 0; refund(d.cost); sfx('tick'); return; }
   if (!canAfford(d.cost)) { sfx('nope'); G.placing = null; return; }
-  pay(d.cost); m.tiles[i] = T_LAND; addBuild(k, tx, ty); bump('b_' + k); sfx('build'); burst(tx * TS + 8, ty * TS + 10, ['#f4ecd8', '#d9a066', '#8a5a3c'], 14, 60);
+  pay(d.cost); m.tiles[i] = T_LAND; addBuild(k, tx, ty); bump('b_' + k); m1Placed(k, tx, ty); sfx('build'); burst(tx * TS + 8, ty * TS + 10, ['#f4ecd8', '#d9a066', '#8a5a3c'], 14, 60);
   if (!canAfford(d.cost)) G.placing = null;
 }
 function packUp(b) { const d = BUILD[b.k]; if (d.fixed) return; while (b.q.length) unqueue(b, 0); for (const w of b.wisps) if (w.tg) w.tg.claim = null; refund(d.cost); kill(G.over, b); G.builds.splice(G.builds.indexOf(b), 1); sfx('tick'); UI.close(); }
@@ -1102,7 +1106,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
@@ -1143,7 +1147,7 @@ function tryDash(ix, iy) {
   const p = G.p; if (p.dashCd > 0 || G.placing) return;
   let dx = ix, dy = iy;
   if (!dx && !dy) { if (G.time - INP.mouseT < 2) { dx = INP.wx - p.x; dy = INP.wy - (p.y - 5); } else dx = p.face; }
-  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
+  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
   if (Math.abs(p.dx) > .2) p.face = p.dx > 0 ? 1 : -1; sfx('dash');
 }
 function dashFx(m) {
@@ -1360,7 +1364,7 @@ function shade(c) { let f = _sh.get(c); if (f) return f; f = cv(c.width, c.heigh
 function wake(e) {
   const w = WONDERS[e.id]; if (st('w_' + e.id) || !canAfford(w.cost)) { sfx('nope'); return; }
   pay(w.cost); bump('w_' + e.id); bump('wonders'); G.wakeFx = { x: e.x, y: e.y - 24, t: 0 }; G.shake = .7; G.freeze = .12;
-  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
+  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); say(STORY.wonder[e.id]); relight(); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
   burst(e.x, e.y - 24, ['#f2c14e', '#ffe9a6', '#ffffff', '#e79ac0', '#9be3e8'], 90, 180);
 }
 function travel(id) {
@@ -1674,6 +1678,143 @@ function dunTile(m, tx, ty, sx, sy, tile, t) {
   if (m.crumb && m.path[i]) { X.fillStyle = '#f4ecd8'; X.fillRect(sx + 7, sy + 8, 2, 2); X.fillStyle = '#cfc6b8'; X.fillRect(sx + 7, sy + 10, 2, 1); }
 }
 
+// ---- 48-m1.js
+// Milestone 1 systems: story captions and wax pages, the light network, weapon types, water hop.
+// ---------- story (loose and optional: nothing here gates play) ----------
+const STORY = {
+  open: ['Someone lit you and set you in a window.', 'They said: so I can find my way back.', 'That was a long time ago. You are still burning.'],
+  pages: [
+    'First the lamps on the far road went out. Nobody had walked it in years, so nobody minded.',
+    'The Gloom is not a storm. It does not arrive. It is what is left of a place when no one thinks of it.',
+    'We stopped visiting the old tree. Then one spring we could not agree on where it had stood.',
+    'My mother kept the lighthouse. She said a light is a promise that somebody is still looking.',
+    'The stone giant in the sand was built to remember a king. I do not know which one. That is rather the point.',
+    'They let the forge go cold to save coal. A cold forge forgets the shape of everything it made.',
+    'The great lily opens for visitors. It has been shut since before I was born.',
+    'The things in the dark are not cruel. They are what grief grows into when it is left alone.',
+    'I am leaving a candle in the window. It is a small thing. Small things are easier to keep.',
+    'If you are reading this by its light, then it held. I am sorry it took me so long.',
+    'A land that is walked on, worked on and argued over cannot be forgotten. Make a mess. Stay.',
+    'I can see a light from the road. I think I know the way now.'
+  ],
+  wonder: {
+    elder: 'It remembers children climbing it. It remembers their names, all of them.', spire: 'It remembers every ship it brought home, and the one it did not.',
+    colossus: 'It remembers being carved. It never did learn whose face it has.', forge: 'It remembers the first hammer blow, and that the smith was laughing.', lily: 'It remembers that someone always came, in the end.'
+  },
+  boss: { boss1: ['Something that was once only sorrow turns to look at you.', 'It lets go. The roots loosen.'], boss2: ['It burned for attention until there was nothing left to burn.', 'The crown cools. Good.'], boss3: ['Here is where the forgetting began.', 'The hollow closes.'] },
+  end: ['Far off, on a road you have never seen, someone stops walking and turns around.']
+};
+const _capQ = []; let _capT = 0;
+function say(lines) { if (G && G.offline) return; for (const l of [].concat(lines)) _capQ.push(l); }
+function givePage() {
+  const n = st('pages'); if (n >= STORY.pages.length) return false;
+  bump('pages'); toast('tome', 0, 'Wax page ' + (n + 1) + ' of ' + STORY.pages.length + ' found (see Journal)'); say('“' + STORY.pages[n] + '”'); gainXP(15); return true;
+}
+function pagesHTML() {
+  const n = st('pages'); let h = `<p class="dim" style="margin:6px 0">Wax pages ${n}/${STORY.pages.length}. They turn up in shrine chests, at the end of dungeons, and sometimes in buried caches. You never need them.</p>`;
+  for (let i = 0; i < n; i++) h += `<div class="row"><b style="color:var(--gold)">${i + 1}</b><div class="g"><i>${STORY.pages[i]}</i></div></div>`;
+  const aw = awake(); if (aw.length) h += '<hr><b>What the wonders remember</b>' + aw.map(id => `<div class="row"><div class="g"><b>${WONDERS[id].n}</b><br><i>${STORY.wonder[id]}</i></div></div>`).join('');
+  return h;
+}
+// ---------- light network: production buildings in lamplight work 50% faster ----------
+const LIGHT_R = { hearth: 7, lamp: 5 }, WORKS = { craft: 1, garden: 1, delver: 1, wisp: 1 };
+function lightSources() { const s = []; for (const b of G.builds) { const r = LIGHT_R[b.k]; if (r) s.push([b.tx, b.ty, r]); } for (const id of awake()) { const e = G.wond && G.wond[id]; if (e) s.push([e.tx, e.ty, 9]); } return s; }
+function isLit(tx, ty, src) { for (const [x, y, r] of src || lightSources()) if (Math.hypot(tx - x, ty - y) <= r + .5) return true; return false; }
+function relight() { const s = lightSources(); for (const b of G.builds) b.lit = isLit(b.tx, b.ty, s); }
+function m1Placed(k, tx, ty) { relight(); if (WORKS[BUILD[k].kind] && !isLit(tx, ty) && !st('hintLit')) { bump('hintLit'); toast('lantern', 0, 'Buildings in lamplight work 50% faster. Place a Lamp Post nearby.'); } }
+function drawLightRings(ox, oy, gtx, gty) { // while placing: show where the light reaches
+  const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, 5]);
+  X.fillStyle = '#f2c14e';
+  for (const [x, y, r] of src) { const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
+  if (WORKS[BUILD[G.placing].kind]) { const lit = isLit(gtx, gty, src); ptext(X, lit ? 'LIT +50%' : 'DARK', gtx * TS + 8 - ox, gty * TS - 8 - oy, lit ? '#f2c14e' : '#a79fb4'); }
+}
+// ---------- weapons: sidegrades that share the blade's power tier ----------
+const WEAPONS = {
+  blade: { n: 'Blade', d: 'Fast and close.' },
+  bow: { n: 'Bow', d: 'Shoots far. Aim with the mouse.', cost: { plank: 8, rope: 6 } },
+  hammer: { n: 'Hammer', d: 'Slow. Hits everything nearby, monsters and rocks alike.', cost: { ironbar: 6, plank: 4 } },
+  wand: { n: 'Spark Wand', d: 'Quick sparks that leap between monsters.', cost: { crystal: 4, goldbar: 2, essence: 6 } }
+};
+ICON.bow = mk('..kkkk../.knnnwk./knk..wk./kn..wk../kn.wk.../knwk..../.kk.....'); ICON.hammer = mk('....kkkk/...kiiik/...kiSSk/..knkSSk/.knk.kk./knk...../kk......'); ICON.wand = mk('.....kck/....kcwc/....kkck/...knk../..knk.../.knk..../kk......');
+const owns = w => w === 'blade' || !!(G.p.weapons || {})[w];
+const curW = () => G.p.weapon || 'blade';
+const ranged = () => curW() === 'bow' || curW() === 'wand';
+const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1);
+function setWeapon(w) { if (!owns(w)) return; G.p.weapon = w; sfx('tick'); UI.dirty = true; }
+function cycleWeapon() { const l = Object.keys(WEAPONS).filter(owns); setWeapon(l[(l.indexOf(curW()) + 1) % l.length]); if (l.length < 2) toast('blade', 0, 'Make more weapons at a Workbench.'); }
+function buyWeapon(w) { const c = WEAPONS[w].cost; if (owns(w) || !canAfford(c)) { sfx('nope'); return; } pay(c); (G.p.weapons = G.p.weapons || {})[w] = 1; G.p.weapon = w; bump('weapons'); sfx('level'); banner(WEAPONS[w].n.toUpperCase(), WEAPONS[w].d + ' Q to switch'); }
+function arsenalHTML() {
+  let h = '<hr><b>Arsenal</b> <small>All weapons share your Blade power. Press Q to switch.</small>';
+  for (const w in WEAPONS) { const d = WEAPONS[w], have = owns(w), cur = curW() === w; h += `<div class="row">${img(w, 'b')}<div class="g"><b>${d.n}</b><br><small>${d.d}</small>${have ? '' : '<br>' + costHTML(d.cost)}</div>${have ? `<button data-act="wset:${w}" ${cur ? 'disabled' : ''}>${cur ? 'Equipped' : 'Equip'}</button>` : `<button data-act="wbuy:${w}" ${canAfford(d.cost) ? '' : 'disabled'}>Make</button>`}</div>`; }
+  return h;
+}
+function attack(e) { // a monster within arm's reach
+  const p = G.p, m = G.map, w = curW(), bz = blazing();
+  if (w === 'hammer') {
+    p.swing = .25; p.cd = bz ? .4 : .7; p.tool = 'hammer'; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('slam'); G.shake = Math.max(G.shake, .18);
+    for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 30) { hitMob(m, o, wdmg() * 1.7); o.kx *= 1.8; o.ky *= 1.8; }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; G.fx.push({ x: e.x + Math.cos(a) * 8, y: e.y - 3 + Math.sin(a) * 5, vx: Math.cos(a) * 70, vy: Math.sin(a) * 45, life: .3, col: '#f4ecd8', g: 0, sz: 2 }); }
+  } else if (w !== 'blade') shootAt(e);
+  else {
+    p.swing = .2; p.cd = bz ? .16 : .3; p.tool = 'blade'; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('swing');
+    if (has('flare')) { for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 30) hitMob(m, o, wdmg()); } else hitMob(m, e, wdmg());
+  }
+}
+function hammerNodes(e, pw) { // the hammer also cracks every node around the one you hit
+  const p = G.p, m = G.map; p.cd = blazing() ? .28 : .5; p.tool = 'hammer'; G.shake = Math.max(G.shake, .1);
+  for (let j = e.ty - 1; j <= e.ty + 1; j++) for (let i = e.tx - 1; i <= e.tx + 1; i++) { const o = i < 0 || j < 0 || i >= m.w || j >= m.h ? null : m.occ[j * m.w + i]; if (o && o !== e && o.t === 'node' && !o.dead && (NODES[o.k].tier || 0) <= p.gear.pick) { o.hp -= pw; o.hitT = G.time; burst(o.x, o.y - 8, MATFX[MAT[o.k] || 's'][0], 4, 50); if (o.hp <= 0) breakNode(m, o); } }
+}
+function shootAt(e) { // e may be null: fire where the mouse points
+  const p = G.p, w = curW(), bz = blazing(), a = e ? Math.atan2(e.y - 5 - (p.y - 6), e.x - p.x) : G.time - INP.mouseT < 2 ? Math.atan2(INP.wy - (p.y - 6), INP.wx - p.x) : (p.face > 0 ? 0 : Math.PI);
+  p.sa = a; p.tool = w; p.swing = .12; if (Math.abs(Math.cos(a)) > .2) p.face = Math.cos(a) > 0 ? 1 : -1;
+  if (w === 'bow') { p.cd = bz ? .2 : .38; sfx('bow'); G.map.ents.push({ t: 'pproj', k: 'arrow', x: p.x, y: p.y - 6, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, dmg: wdmg() * .8, life: .6 }); }
+  else { p.cd = bz ? .13 : .25; sfx('zap'); G.map.ents.push({ t: 'pproj', k: 'spark', x: p.x, y: p.y - 8, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, dmg: wdmg() * .5, life: .65, home: e, chain: 2, seen: [] }); }
+}
+function rangedTarget(useMouse) {
+  const p = G.p, R = curW() === 'bow' ? 135 : 100; let best = null, bs = 1e9;
+  for (const e of G.map.ents) if (e.t === 'mob' && !e.dead) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > R) continue; const s = useMouse ? Math.hypot(e.x - INP.wx, e.y - 5 - INP.wy) : d + (MOBS[e.k].dmg ? 0 : 200); if (s < bs) { bs = s; best = e; } }
+  return best;
+}
+function tickPProj(e, dt, m) {
+  if (e.home && !e.home.dead) { const dx = e.home.x - e.x, dy = e.home.y - 5 - e.y, d = Math.hypot(dx, dy) || 1, s = Math.hypot(e.vx, e.vy); e.vx += (dx / d * s - e.vx) * Math.min(1, dt * 9); e.vy += (dy / d * s - e.vy) * Math.min(1, dt * 9); }
+  e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
+  if (e.k === 'spark' && Math.random() < .5) G.fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: .2, col: '#9be3e8', g: 0, sz: 1 });
+  for (const o of m.ents) {
+    if (o.t !== 'mob' || o.dead || (e.seen && e.seen.includes(o)) || Math.hypot(o.x - e.x, o.y - 5 - e.y) > (o.elite || o.boss ? 16 : 9)) continue;
+    hitMob(m, o, e.dmg); kill(m, e);
+    if (e.chain > 0) { const seen = e.seen.concat(o); let nx = null, nd = 64; for (const q of m.ents) if (q.t === 'mob' && !q.dead && !seen.includes(q)) { const d = Math.hypot(q.x - o.x, q.y - o.y); if (d < nd) { nd = d; nx = q; } } if (nx) { const a = Math.atan2(nx.y - o.y, nx.x - o.x); m.ents.push({ t: 'pproj', k: 'spark', x: o.x, y: o.y - 5, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, dmg: e.dmg * .8, life: .5, home: nx, chain: e.chain - 1, seen }); } }
+    return;
+  }
+  if (e.life <= 0 || solid(m, Math.floor(e.x / TS), Math.floor(e.y / TS), true)) { kill(m, e); burst(e.x, e.y, [e.k === 'spark' ? '#9be3e8' : '#d9a066'], 3, 30); }
+}
+function drawPProj(e, sx, sy) {
+  if (e.k === 'spark') { X.fillStyle = '#4fb3bf'; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#ffffff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
+  const l = Math.hypot(e.vx, e.vy), ux = e.vx / l, uy = e.vy / l; X.fillStyle = '#5e3b2e'; for (let i = 0; i < 6; i++) X.fillRect(Math.round(sx - ux * i), Math.round(sy - uy * i), 1, 1); X.fillStyle = '#f4ecd8'; X.fillRect(Math.round(sx + ux), Math.round(sy + uy), 2, 2);
+}
+// ---------- dash can hop a one-tile gap of water ----------
+function canHop(p) {
+  const m = G.map; if (m.kind !== 'over') return false; let run = 0, max = 0;
+  for (let s = 2; s <= 54; s += 2) { const tx = Math.floor((p.x + p.dx * s) / TS), ty = Math.floor((p.y - 1 + p.dy * s) / TS), pl = plotAt(tx, ty), w = pl && pl.owned && m.tiles[ty * m.w + tx] === T_WATER && !walkWater(pl); run = w ? run + 2 : 0; if (run > max) max = run; }
+  p.hx0 = p.x; p.hy0 = p.y; return max > 0 && max <= 24;
+}
+function landHop() {
+  const p = G.p, m = G.map; p.hop = false;
+  if (blocked(m, p.x, p.y, 3)) { burst(p.x, p.y, ['#9be3e8', '#ffffff', '#5aa9e6'], 16, 80); float(p.x, p.y - 18, 'SPLASH!', '#9be3e8'); sfx('rustle'); p.x = p.hx0; p.y = p.hy0; p.vx = p.vy = 0; }
+  else if (Math.hypot(p.x - p.hx0, p.y - p.hy0) > 30) bump('hops');
+}
+// ---------- per-frame ----------
+function tickM1(dt) {
+  const el = $('cap'); _capT -= dt;
+  if (_capT <= 0) { if (_capQ.length) { el.textContent = _capQ.shift(); el.style.opacity = 1; _capT = Math.max(3.4, el.textContent.length * .07); } else el.style.opacity = 0; }
+  else if (_capT < .35 && _capQ.length) el.style.opacity = 0;
+  G.litT = (G.litT || 0) - dt; if (G.litT <= 0) { G.litT = 1; relight(); }
+  if (!st('hintW') && G.map === G.over && st('plots') > 1) {
+    const p = G.p, tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pl = plotAt(tx + a, ty + b); if (pl && pl.owned && G.over.tiles[(ty + b) * WORLD + tx + a] === T_WATER && !walkWater(pl)) { bump('hintW'); toast('plank', 0, 'Water in the way? Build a Bridge (B). A dash can hop a one-tile gap.'); break; } }
+  }
+}
+FEATS.push(['arsenal', 'Armoury', 'Own all four weapons', () => [st('weapons') + 1, 4], 300, 1], ['pages', 'Reader', 'Find 6 wax pages', () => [st('pages'), 6], 200], ['pages2', 'The Whole Letter', 'Find all 12 wax pages', () => [st('pages'), 12], 1000, 1], ['hop', 'Puddle Jumper', 'Dash across water 10 times', () => [st('hops'), 10], 80]);
+
 // ---- 50-render.js
 // Rendering: tiles, entities, lighting, minimap.
 let C, X, LC, LX, VW = 400, VH = 225, SCALE = 3, fogPat = null;
@@ -1711,6 +1852,7 @@ function drawEnt(e, ox, oy, t) {
     const ic = ICON[e.item]; X.drawImage(SPR.shadow[0], sx - 4, sy - 2);
     X.drawImage(ic, sx - 4, Math.round(sy - 8 - e.z - (e.z === 0 ? Math.sin(t * 5 + e.x) * 1.2 : 0))); return;
   }
+  if (e.t === 'pproj') { drawPProj(e, sx, sy); return; }
   if (e.t === 'proj') { X.fillStyle = e.col; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#fff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
   if (e === G.p) {
     const p = e; if (p.inv > 0 && Math.floor(t * 14) % 2) return;
@@ -1734,6 +1876,7 @@ function drawEnt(e, ox, oy, t) {
   else X.drawImage(im, sx - (w >> 1) + (e.t === 'node' ? 0 : dx), sy + 2 - h);
   if (e.gild && Math.random() < .12) G.fx.push({ x: e.x + rnd(-7, 7), y: e.y - rnd(0, h), vx: 0, vy: -6, life: .5, col: pick(['#ffffff', '#ffe9a6', '#f2c14e']), g: 0, sz: 1 });
   if (e.t === 'build') {
+    if (WORKS[BUILD[e.k].kind] && e.lit === false && e.k !== 'hearth') { X.fillStyle = '#1a1423'; X.fillRect(sx + 5, sy - h - 1, 5, 5); X.fillStyle = '#7f8fc8'; X.fillRect(sx + 6, sy - h, 3, 3); X.fillStyle = '#1a1423'; X.fillRect(sx + 7, sy - h, 2, 2); }
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
     else if (e.k === 'garden') {
@@ -1820,7 +1963,7 @@ function render(dt) {
   if (G.placing) {
     const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), ok = canPlace(G.placing, tx, ty), s = SPR[G.placing];
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
-    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15);
+    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty);
   }
   drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }
@@ -1914,6 +2057,7 @@ const UI = {
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
+      if (WORKS[d.kind] && b.k !== 'hearth') h += b.lit ? `<p style="margin:0 0 6px;color:var(--gold)">In lamplight: working 50% faster.</p>` : `<p style="margin:0 0 6px;color:#9fa8d8">In the dark. Put a Lamp Post within 5 tiles for +50% speed.</p>`;
       if (d.kind === 'craft') {
         h += `<div id="qrow">${this.queueHTML(b)}</div>`;
         for (const rid of d.recipes) {
@@ -1924,6 +2068,7 @@ const UI = {
       else if (d.kind === 'delver') h += `<p>Digging in ${BIOMES[plot.biome].name}: ` + DELVER_YIELD[plot.biome].map(e => img(e[0], 's') + ITEMS[e[0]].n).join(', ') + `.</p>`;
       else if (d.kind === 'wisp') h += `<p>${b.wisps.length} wisp${b.wisps.length === 1 ? '' : 's'} at work. They gather anything your pick could break, and keep working while you are away.</p>`;
       if (d.gear) {
+        h += arsenalHTML();
         h += '<hr><b>Gear</b>';
         for (const g in GEAR) {
           const G2 = GEAR[g], lv = p.gear[g], c = G2.cost[lv];
@@ -1935,9 +2080,12 @@ const UI = {
     } else if (k === 'wonder') {
       title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
-      title = 'Journal';
-      h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join('');
-      h += featsHTML() + `<hr><div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits)<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`;
+      title = 'Journal'; const tab = UI.tab || 'quests';
+      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
+      if (tab === 'quests') { h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join(''); }
+      else if (tab === 'feats') h += featsHTML();
+      else if (tab === 'pages') h += pagesHTML();
+      else { h += `<div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
       h += `<p>Your land kept working for ${m >= 60 ? (m / 60).toFixed(1) + ' hours' : m + ' minutes'}:</p><div class="grid">` + Object.keys(a.got).map(i => `<div class="slot" data-tip="${i === 'glow' ? 'Glow' : ITEMS[i].n}">${img(i)}<span>+${fmt(a.got[i])}</span></div>`).join('') + `</div><p style="text-align:right"><button data-act="close">Lovely</button></p>`;
@@ -1957,6 +2105,7 @@ const UI = {
     $('glow').innerHTML = img('glow') + ' ' + fmt(G.glow); $('sp').textContent = p.sp ? `${p.sp} skill point${p.sp > 1 ? 's' : ''} (K)` : '';
     const q = QUESTS[G.quest];
     if (q) { const [c, n] = q.c(); $('quest').innerHTML = `<b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small>`; } else $('quest').innerHTML = '<b>The land is lit.</b><small>Thank you for playing.</small>';
+    $('wpn').innerHTML = `<kbd>Q</kbd> ${img(curW(), 's')} ${WEAPONS[curW()].n}`;
     $('autob').classList.toggle('on', G.auto); $('muteb').classList.toggle('on', !AU.mute);
     const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? (G.dun.name || DUNGEONS[G.dun.tier].n) : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));
   }
@@ -1981,6 +2130,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
+    case 'tab': UI.tab = x; break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;
@@ -2079,6 +2229,9 @@ function sfx(n) {
     case 'star': a.tone(1800, .5, 'triangle', .08, -1500); a.noise(.35, .25, 300, 0, 'lowpass'); break;
     case 'bite': a.tone(990, .06, 'square', .08); a.tone(990, .06, 'square', .08, 0, .11); break;
     case 'glint': [1568, 2093, 2637, 3136].forEach((f, i) => a.tone(f, .12, 'triangle', .06, 0, i * .06)); break;
+    case 'bow': a.tone(520, .09, 'triangle', .08, -260); a.noise(.05, .08, 3000); break;
+    case 'zap': a.tone(1400 + Math.random() * 300, .08, 'sawtooth', .04, -700); break;
+    case 'slam': a.noise(.2, .28, 220, 0, 'lowpass'); a.tone(90, .2, 'sine', .2, -40); break;
     case 'kindle': a.noise(.7, .14, 300, 0, 'lowpass'); a.tone(196, .6, 'triangle', .1, 200); a.tone(392, .5, 'triangle', .07, 400, .2); break;
   }
 }
@@ -2091,14 +2244,15 @@ function startGame(d) {
   newGame(d ? d.seed : (Math.random() * 1e9) | 0, d);
   AU.init(); UI.dirty = true;
   if (d && d.last) offlineProgress((Date.now() - d.last) / 1000);
-  else toast('tome', 0, 'Walk up to a tree or rock and hold click or Space.');
+  else { toast('tome', 0, 'Walk up to a tree or rock and hold click or Space.'); say(STORY.open); }
   save();
 }
 function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE; INP.mouseT = G.time; } }
 function hotkey(k) {
   if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
-  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
+  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
+  else if (k === 't') act('auto'); else if (k === 'm') act('mute');
 }
 window.addEventListener('load', () => {
   C = $('game'); X = C.getContext('2d'); LC = cv(1, 1); LX = LC.getContext('2d');

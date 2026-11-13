@@ -34,6 +34,7 @@ function drawEnt(e, ox, oy, t) {
     const ic = ICON[e.item]; X.drawImage(SPR.shadow[0], sx - 4, sy - 2);
     X.drawImage(ic, sx - 4, Math.round(sy - 8 - e.z - (e.z === 0 ? Math.sin(t * 5 + e.x) * 1.2 : 0))); return;
   }
+  if (e.t === 'pproj') { drawPProj(e, sx, sy); return; }
   if (e.t === 'proj') { X.fillStyle = e.col; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#fff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
   if (e === G.p) {
     const p = e; if (p.inv > 0 && Math.floor(t * 14) % 2) return;
@@ -57,6 +58,7 @@ function drawEnt(e, ox, oy, t) {
   else X.drawImage(im, sx - (w >> 1) + (e.t === 'node' ? 0 : dx), sy + 2 - h);
   if (e.gild && Math.random() < .12) G.fx.push({ x: e.x + rnd(-7, 7), y: e.y - rnd(0, h), vx: 0, vy: -6, life: .5, col: pick(['#ffffff', '#ffe9a6', '#f2c14e']), g: 0, sz: 1 });
   if (e.t === 'build') {
+    if (WORKS[BUILD[e.k].kind] && e.lit === false && e.k !== 'hearth') { X.fillStyle = '#1a1423'; X.fillRect(sx + 5, sy - h - 1, 5, 5); X.fillStyle = '#7f8fc8'; X.fillRect(sx + 6, sy - h, 3, 3); X.fillStyle = '#1a1423'; X.fillRect(sx + 7, sy - h, 2, 2); }
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
     else if (e.k === 'garden') {
@@ -143,7 +145,7 @@ function render(dt) {
   if (G.placing) {
     const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), ok = canPlace(G.placing, tx, ty), s = SPR[G.placing];
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
-    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15);
+    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty);
   }
   drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }

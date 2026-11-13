@@ -60,6 +60,7 @@ button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
 #tip{position:fixed;display:none;padding:6px 8px;max-width:260px;pointer-events:none;z-index:9;font-size:18px}
 #banner{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:40px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);pointer-events:none;opacity:0;transition:opacity .3s}
 #banner small{display:block;font-size:20px;color:var(--line)}
+#cap{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);max-width:min(640px,86vw);text-align:center;font-style:italic;font-size:22px;color:var(--line);background:#1a1423c8;padding:4px 14px;pointer-events:none;opacity:0;transition:opacity .35s}
 #boss{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:320px;display:none;text-align:center;text-shadow:2px 2px 0 var(--ink)}
 #boss div{height:12px;border:2px solid var(--line);background:var(--ink)}#boss i{display:block;height:100%;background:var(--red)}
 #title{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#3b2f4a,#120e1b 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;text-align:center}
@@ -82,11 +83,13 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <button data-act="open:bag" data-tip="Your items. Eat or sell them here"><kbd>I</kbd> Bag</button>
 <button data-act="open:skills" data-tip="Spend skill points"><kbd>K</kbd> Skills</button>
 <button data-act="open:help" data-tip="Journal and controls"><kbd>H</kbd> Journal</button>
+<button id="wpn" data-act="wcycle" data-tip="Switch weapon. Make more at a Workbench."></button>
 <button id="autob" data-act="auto" data-tip="Auto-forage: Wick gathers and fights on its own. Any movement key takes back control."><kbd>T</kbd> Auto</button>
 <button id="muteb" data-act="mute" data-tip="Sound on/off"><kbd>M</kbd> Sound</button>
 </div>
 <div id="boss"><span id="bossn"></span><div><i id="bossf"></i></div></div>
 <div id="banner"></div>
+<div id="cap"></div>
 <div id="panel" class="box"><h2><span id="ptitle"></span><button data-act="close">X</button></h2><div id="pbody"></div></div>
 <div id="tip" class="box"></div>
 <div id="title">

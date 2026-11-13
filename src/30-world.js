@@ -14,7 +14,7 @@ function biomeOf(px, py) {
 function solid(map, tx, ty, fly) {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
   const t = map.tiles[ty * map.w + tx];
-  if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl)) return true; }
+  if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl) && !G.hop) return true; }
   else { if (t !== T_FLOOR && t !== T_SPIKE) return true; if (fly) return false; }
   return !!map.occ[ty * map.w + tx];
 }
@@ -207,7 +207,7 @@ function save() {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics }
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }

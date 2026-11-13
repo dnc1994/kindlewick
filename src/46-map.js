@@ -83,7 +83,7 @@ function shade(c) { let f = _sh.get(c); if (f) return f; f = cv(c.width, c.heigh
 function wake(e) {
   const w = WONDERS[e.id]; if (st('w_' + e.id) || !canAfford(w.cost)) { sfx('nope'); return; }
   pay(w.cost); bump('w_' + e.id); bump('wonders'); G.wakeFx = { x: e.x, y: e.y - 24, t: 0 }; G.shake = .7; G.freeze = .12;
-  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
+  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); say(STORY.wonder[e.id]); relight(); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
   burst(e.x, e.y - 24, ['#f2c14e', '#ffe9a6', '#ffffff', '#e79ac0', '#9be3e8'], 90, 180);
 }
 function travel(id) {

@@ -41,7 +41,7 @@ function breakNode(map, e, byWisp) {
     if (byWisp) { addItem(it, n, true); } else dropItem(map, it, n, e.x, e.y - 4);
   }
   if (Math.random() < .3) { if (byWisp) addItem('glow', 1, true); else dropItem(map, 'glow', rint(1, 2) * mult, e.x, e.y - 4); }
-  bump('m_' + (MAT[e.k] || 's')); if (e.k === 'star') bump('stars'); if (e.k === 'dig') bump('digs');
+  bump('m_' + (MAT[e.k] || 's')); if (e.k === 'star') bump('stars'); if (e.k === 'dig') { bump('digs'); if (!byWisp && Math.random() < .25) givePage(); }
   if (e.gild) { bump('gilds'); const g = rint(8, 15) * (1 + (e.plot !== undefined ? G.plots[e.plot].ring : 1)); if (byWisp) addItem('glow', g, true); else { dropItem(map, 'glow', g, e.x, e.y - 4); float(e.x, e.y - 24, 'GILDED!', '#f2c14e'); sfx('coin'); addBlaze(15); } }
   gainXP(d.xp * (byWisp ? .5 : 1) * (e.gild ? 3 : 1));
   if (map === G.map) { burst(e.x, e.y - 6, MATFX[MAT[e.k] || 's'][0], e.gild ? 24 : 12, 70); sfx('break'); if (!byWisp) { G.freeze = .035; G.shake = Math.max(G.shake, .08); addBlaze(3); } }
@@ -72,7 +72,7 @@ function mobDie(map, e) {
     for (const o of map.ents) if (o.t === 'mob' && !o.dead) { kill(map, o); burst(o.x, o.y - 5, ['#6f4a9c'], 8, 50); }
     put(map, { t: 'chest', tier, src: 'boss', open: false }, r.mx, r.my);
     put(map, { t: 'portal', tier: 4, exit: true }, r.mx, r.my - 2);
-    banner(d.n.toUpperCase() + ' FALLS', 'Claim your reward'); sfx('level'); G.shake = .6;
+    banner(d.n.toUpperCase() + ' FALLS', 'Claim your reward'); say(STORY.boss[e.k][1]); sfx('level'); G.shake = .6;
   }
 }
 function hitMob(map, e, dmg) {
@@ -89,11 +89,12 @@ function openChest(map, e) {
   dropItem(map, 'glow', Math.round([0, 60, 160, 400][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
   if (e.final) dunCleared(map, e);
+  if (e.src !== 'room' && e.src !== 'cache') givePage();
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
     const r = DUNGEONS[t].relic;
-    if (!G.p.relics[r]) { G.p.relics[r] = 1; G.p.hp = maxHP(); banner(t === 3 ? 'DAYBREAK' : RELICS[r].n.toUpperCase(), t === 3 ? 'The Gloom Heart is out. The land is yours to light.' : RELICS[r].d); toast('relic', 1, RELICS[r].n); }
+    if (!G.p.relics[r]) { G.p.relics[r] = 1; G.p.hp = maxHP(); banner(t === 3 ? 'DAYBREAK' : RELICS[r].n.toUpperCase(), t === 3 ? 'The Gloom Heart is out. The land is yours to light.' : RELICS[r].d); toast('relic', 1, RELICS[r].n); if (t === 3) say(STORY.end); }
   }
   UI.dirty = true;
 }
@@ -149,12 +150,9 @@ function doAction(e) {
     if (crit) { pw *= 2; bump('crits'); float(e.x, e.y - 22, 'CRIT!', '#f2c14e'); sfx('crit'); G.freeze = .04; }
     e.hp -= pw; e.hitT = G.time; matFx(e, crit ? 10 : 5); addBlaze(1);
     if (e.hp <= 0) breakNode(m, e);
-  } else if (e.t === 'mob') {
-    p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'blade'; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('swing');
-    const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
-    if (has('flare')) { for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 30) hitMob(m, o, dmg); }
-    else hitMob(m, e, dmg);
-  } else if (!fresh) return;
+    if (curW() === 'hammer') hammerNodes(e, pw);
+  } else if (e.t === 'mob') attack(e);
+  else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
   else if (e.t === 'build') UI.open('building', e);
   else if (e.t === 'wonder') UI.open('wonder', e);
@@ -188,7 +186,7 @@ function autoThink(dt) {
   if (p.hp <= maxHP() * .4) for (const f of ['berry', 'fruit', 'jam', 'stew']) if (count(f)) { eat(f); break; }
   let foe = null, fd = 64;
   for (const e of m.ents) if (e.t === 'mob' && !e.dead && MOBS[e.k].dmg) { const d = dist(e, p); if (d < fd) { fd = d; foe = e; } }
-  if (foe) { G.autoTg = foe; G.path = null; if (fd > 15) { r.ix = (foe.x - p.x) / fd; r.iy = (foe.y - p.y) / fd; } r.act = fd < 24; return r; }
+  if (foe) { G.autoTg = foe; G.path = null; if (fd > (ranged() ? 55 : 15)) { r.ix = (foe.x - p.x) / fd; r.iy = (foe.y - p.y) / fd; } r.act = fd < (ranged() ? 95 : 24); return r; }
   let tg = G.autoTg; if (tg && (tg.dead || tg.t === 'mob' || (tg.t === 'chest' && tg.open))) tg = G.autoTg = null;
   if (!tg) { G.autoT = (G.autoT || 0) - dt; if (G.autoT <= 0) { G.autoT = .6; const f = autoFind(); if (f) { G.autoTg = f.tg; G.path = f.path; G.stuck = 0; } } return r; }
   if (G.path && G.path.length) {
@@ -214,7 +212,7 @@ function updatePlayer(dt) {
   const f = Math.pow(.0005, dt); p.kx *= f; p.ky *= f;
   if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk * .5) !== Math.floor((p.walk - dt * 10) * .5)) { sfx('step'); G.fx.push({ x: p.x - ix * 3, y: p.y, vx: -ix * 8 + rnd(-4, 4), vy: -6, life: .3, col: '#f4ecd880', g: 0, sz: 2 }); } } else p.walk = 0;
   p.dashCd = (p.dashCd || 0) - dt;
-  if (p.dashT > 0) { p.dashT -= dt; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); dashFx(m); }
+  if (p.dashT > 0) { p.dashT -= dt; G.hop = p.hop; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); G.hop = false; dashFx(m); if (p.dashT <= 0 && p.hop) landHop(); }
   else {
     const ice = m.kind === 'over' && m.tiles[Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS)] === T_ICE, k = ice ? Math.min(1, dt * 1.7) : 1;
     p.vx = (p.vx || 0) + (ix * spd * (ice ? 1.25 : 1) - (p.vx || 0)) * k; p.vy = (p.vy || 0) + (iy * spd * (ice ? 1.25 : 1) - (p.vy || 0)) * k;
@@ -223,8 +221,10 @@ function updatePlayer(dt) {
   p.cd -= dt; p.swing -= dt; p.inv -= dt; G.phoenixT -= dt;
   p.target = auto ? (G.autoTg && Math.hypot(G.autoTg.x - p.x, G.autoTg.y - 6 - (p.y - 5)) < 26 ? G.autoTg : null) : findTarget(G.time - INP.mouseT < 2);
   if (act && !G.placing && !G.fish) {
-    if (p.target) { const t = p.target; if (p.cd <= 0 || (INP.pressed && t.t !== 'node' && t.t !== 'mob')) doAction(t); }
-    else if (p.cd <= 0) { p.swing = .2; p.cd = .3; p.tool = 'pick'; p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); }
+    const um = G.time - INP.mouseT < 2, t = p.target, rt = !ranged() ? null : auto ? (G.autoTg && G.autoTg.t === 'mob' ? G.autoTg : null) : rangedTarget(um);
+    if (rt && (!t || t.t === 'mob' || t.t === 'water' || (um ? Math.hypot(INP.wx - rt.x, INP.wy - rt.y + 5) < Math.hypot(INP.wx - t.x, INP.wy - t.y + 6) : MOBS[rt.k].dmg > 0))) { if (p.cd <= 0) shootAt(rt); }
+    else if (t) { if (p.cd <= 0 || (INP.pressed && t.t !== 'node' && t.t !== 'mob')) doAction(t); }
+    else if (p.cd <= 0) { if (curW() === 'bow' && !auto) shootAt(null); else { p.swing = .2; p.cd = .3; p.tool = curW() === 'blade' ? 'pick' : curW(); p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); } }
   }
   p.regen += dt; const rt = (has('wind') ? 3 : 6) * (p.relics.root ? .7 : 1);
   if (p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
@@ -248,7 +248,7 @@ function updateMob(e, dt, m) {
     vx = (dx / ds * s - dy / ds * sd * .6) * d.spd; vy = (dy / ds * s + dx / ds * sd * .6) * d.spd;
     e.cd -= dt; if (e.cd <= 0 && ds < 120) { e.cd = 2.4; shoot(e, dx / ds, dy / ds, 62, d.dmg, d.col); sfx('shoot'); }
   } else if (d.ai === 'boss') {
-    if (!e.woke) { e.woke = true; $('boss').style.display = 'block'; $('bossn').textContent = d.n; sfx('nope'); G.shake = .4; }
+    if (!e.woke) { e.woke = true; $('boss').style.display = 'block'; $('bossn').textContent = d.n; sfx('nope'); G.shake = .4; if (!m.dk && STORY.boss[e.k]) say(STORY.boss[e.k][0]); }
     vx = dx / ds * d.spd; vy = dy / ds * d.spd;
     e.cd -= dt; if (e.cd <= 0) { e.cd = e.hp < d.hp / 2 ? 1.9 : 2.8; const n = 6 + m.tier * 2, o = rnd(6.28); for (let i = 0; i < n; i++) shoot(e, Math.cos(o + i / n * 6.28), Math.sin(o + i / n * 6.28), 50, d.dmg, d.col); sfx('shoot'); }
     e.cd2 = (e.cd2 === undefined ? 5 : e.cd2) - dt;
@@ -273,7 +273,7 @@ function updateEnts(dt) {
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); pickSfx(); addBlaze(.15); }
       else if (e.age > 180) kill(m, e);
-    } else if (e.t === 'proj') {
+    } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
       e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
       if (Math.hypot(p.x - e.x, p.y - 5 - e.y) < 6) { hurt(e.dmg, e.x - e.vx, e.y - e.vy); kill(m, e); }
       else if (e.life <= 0 || solid(m, Math.floor(e.x / TS), Math.floor(e.y / TS), true)) { kill(m, e); burst(e.x, e.y, [e.col], 3, 30); }
@@ -286,9 +286,10 @@ function updateEnts(dt) {
   }
 }
 // ---------- buildings, wisps, idle production ----------
-function tickBuilds(dt, off) {
-  const p = G.p, dawn = p.relics.dawn ? 2 : 1;
+function tickBuilds(dt0, off) {
+  const p = G.p, dawn = p.relics.dawn ? 2 : 1; if (off) relight();
   for (const b of G.builds) {
+    const dt = dt0 * (b.lit ? 1.5 : 1);
     const d = BUILD[b.k], plot = plotAt(b.tx, b.ty), vis = !off && G.map === G.over;
     if (d.kind === 'craft') {
       if (!b.q.length) continue;
@@ -381,7 +382,7 @@ function place(k, tx, ty) {
   }
   if (k === 'path' && m.path[i]) { m.path[i] = 0; refund(d.cost); sfx('tick'); return; }
   if (!canAfford(d.cost)) { sfx('nope'); G.placing = null; return; }
-  pay(d.cost); m.tiles[i] = T_LAND; addBuild(k, tx, ty); bump('b_' + k); sfx('build'); burst(tx * TS + 8, ty * TS + 10, ['#f4ecd8', '#d9a066', '#8a5a3c'], 14, 60);
+  pay(d.cost); m.tiles[i] = T_LAND; addBuild(k, tx, ty); bump('b_' + k); m1Placed(k, tx, ty); sfx('build'); burst(tx * TS + 8, ty * TS + 10, ['#f4ecd8', '#d9a066', '#8a5a3c'], 14, 60);
   if (!canAfford(d.cost)) G.placing = null;
 }
 function packUp(b) { const d = BUILD[b.k]; if (d.fixed) return; while (b.q.length) unqueue(b, 0); for (const w of b.wisps) if (w.tg) w.tg.claim = null; refund(d.cost); kill(G.over, b); G.builds.splice(G.builds.indexOf(b), 1); sfx('tick'); UI.close(); }
@@ -406,7 +407,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }

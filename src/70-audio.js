@@ -66,6 +66,9 @@ function sfx(n) {
     case 'star': a.tone(1800, .5, 'triangle', .08, -1500); a.noise(.35, .25, 300, 0, 'lowpass'); break;
     case 'bite': a.tone(990, .06, 'square', .08); a.tone(990, .06, 'square', .08, 0, .11); break;
     case 'glint': [1568, 2093, 2637, 3136].forEach((f, i) => a.tone(f, .12, 'triangle', .06, 0, i * .06)); break;
+    case 'bow': a.tone(520, .09, 'triangle', .08, -260); a.noise(.05, .08, 3000); break;
+    case 'zap': a.tone(1400 + Math.random() * 300, .08, 'sawtooth', .04, -700); break;
+    case 'slam': a.noise(.2, .28, 220, 0, 'lowpass'); a.tone(90, .2, 'sine', .2, -40); break;
     case 'kindle': a.noise(.7, .14, 300, 0, 'lowpass'); a.tone(196, .6, 'triangle', .1, 200); a.tone(392, .5, 'triangle', .07, 400, .2); break;
   }
 }

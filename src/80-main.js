@@ -4,14 +4,15 @@ function startGame(d) {
   newGame(d ? d.seed : (Math.random() * 1e9) | 0, d);
   AU.init(); UI.dirty = true;
   if (d && d.last) offlineProgress((Date.now() - d.last) / 1000);
-  else toast('tome', 0, 'Walk up to a tree or rock and hold click or Space.');
+  else { toast('tome', 0, 'Walk up to a tree or rock and hold click or Space.'); say(STORY.open); }
   save();
 }
 function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE; INP.mouseT = G.time; } }
 function hotkey(k) {
   if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
-  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
+  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
+  else if (k === 't') act('auto'); else if (k === 'm') act('mute');
 }
 window.addEventListener('load', () => {
   C = $('game'); X = C.getContext('2d'); LC = cv(1, 1); LX = LC.getContext('2d');

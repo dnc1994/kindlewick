@@ -19,7 +19,7 @@ function tryDash(ix, iy) {
   const p = G.p; if (p.dashCd > 0 || G.placing) return;
   let dx = ix, dy = iy;
   if (!dx && !dy) { if (G.time - INP.mouseT < 2) { dx = INP.wx - p.x; dy = INP.wy - (p.y - 5); } else dx = p.face; }
-  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
+  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
   if (Math.abs(p.dx) > .2) p.face = p.dx > 0 ? 1 : -1; sfx('dash');
 }
 function dashFx(m) {
