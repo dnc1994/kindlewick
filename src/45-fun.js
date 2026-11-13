@@ -117,6 +117,9 @@ const FEATS = [
   ['build', 'Homemaker', 'Have 12 buildings standing', () => [G.builds.length - 1, 12], 150], ['shrine', 'Shrine Keeper', 'Awaken 4 shrines', () => [st('puzzles'), 4], 400, 1],
   ['rich1', 'Glowing', 'Earn 1,000 Glow', () => [st('earned'), 1000], 100], ['rich2', 'Radiant', 'Earn 20,000 Glow', () => [st('earned'), 20000], 1000, 1],
   ['won1', 'Waker', 'Awaken a wonder', () => [st('wonders'), 1], 300, 1], ['won5', 'The World Remembers', 'Awaken all 5 wonders', () => [st('wonders'), 5], 3000, 1], ['bridge', 'Bridge Builder', 'Build 8 bridges', () => [st('b_bridge'), 8], 100],
+  ['dk3', 'Delver', 'Clear 3 different special dungeons', () => [dkCleared(), 3], 400, 1], ['dk5', 'Dungeon Master', 'Clear all 5 special dungeons', () => [dkCleared(), 5], 1500, 1],
+  ['pit5', 'Pit Fighter', 'Survive wave 5 in the Howling Pit', () => [st('pit'), 5], 200], ['pit10', 'Champion', 'Survive wave 10 in the Howling Pit', () => [st('pit'), 10], 800, 1],
+  ['well5', 'Deep Diver', 'Reach depth 5 in the Bottomless Well', () => [st('well'), 5], 300], ['well15', 'Abyss Walker', 'Reach depth 15 in the Bottomless Well', () => [st('well'), 15], 2000, 1],
   ['disc1', 'Curious', 'Discover 12 kinds of item', () => [st('disc'), 12], 80], ['disc2', 'Collector', 'Discover 28 kinds of item', () => [st('disc'), 28], 600, 1]
 ];
 function checkFeats() {

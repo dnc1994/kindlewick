@@ -116,6 +116,7 @@ const QUESTS = [
   { t: 'A lit land', d: 'Own 12 plots.', c: () => [st('plots'), 12], r: 200 },
   { t: 'The burning throne', d: 'Clear the Cinder Vault.', c: () => [st('d2'), 1], r: 400 },
   { t: 'Daybreak', d: 'Find the Gloom Heart in the far lands and put it out.', c: () => [st('d3'), 1], r: 1500 },
+  { t: 'Side doors', d: 'Strange doorways dot the land, each with its own rules. Clear any one of them.', c: () => [dkCleared(), 1], r: 300 },
   { t: 'Sleeping giants', d: 'Shapes loom in the Gloom of the far lands. Find a wonder and awaken it.', c: () => [st('wonders'), 1], r: 400 },
   { t: 'The long light', d: 'Kindle every plot. No rush.', c: () => [st('plots'), 49], r: 5000 }
 ];

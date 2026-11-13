@@ -66,7 +66,8 @@ function mobDie(map, e) {
   if (e.elite) { bump('elites'); const l = pick(CHEST_LOOT[Math.min(3, 1 + (st('plots') > 10 ? 1 : 0) + (st('plots') > 24 ? 1 : 0))]); dropItem(map, l[0], rint(l[1], l[2]), e.x, e.y - 4); float(e.x, e.y - 26, 'GREATER ' + d.n + ' DOWN', '#f2c14e'); sfx('chest'); }
   gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
   G.freeze = e.elite || e.boss ? .12 : .06; G.shake = Math.max(G.shake, e.elite ? .3 : .12); addBlaze(e.elite ? 25 : 6);
-  if (e.boss) {
+  if (e.boss && map.dk) dkBossDown(map, e);
+  else if (e.boss) {
     const tier = map.tier, r = map.bossRoom; bump('d' + tier, st('d' + tier) ? 0 : 1); $('boss').style.display = 'none';
     for (const o of map.ents) if (o.t === 'mob' && !o.dead) { kill(map, o); burst(o.x, o.y - 5, ['#6f4a9c'], 8, 50); }
     put(map, { t: 'chest', tier, src: 'boss', open: false }, r.mx, r.my);
@@ -87,6 +88,7 @@ function openChest(map, e) {
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 60, 160, 400][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
+  if (e.final) dunCleared(map, e);
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
@@ -101,6 +103,7 @@ function solve(plot) {
 }
 function strike(e) {
   if (e.kind === 'torch') return;
+  if (e.kind === 'lever') { resetRoom(e); return; }
   const plot = G.plots[e.plot], f = plot.feat;
   if (plot.solved) return;
   if (e.kind === 'brazier') {
@@ -125,13 +128,13 @@ function enterDungeon(tier) {
   const p = G.p; G.ret = { x: p.x, y: p.y }; G.dun = genDungeon(tier); G.map = G.dun; p.x = G.dun.spawn.x; p.y = G.dun.spawn.y; G.autoTg = null; G.path = null;
   banner(DUNGEONS[tier].n.toUpperCase(), 'Something waits at the end'); sfx('kindle'); save();
 }
-function leaveDungeon() { const p = G.p; G.map = G.over; p.x = G.ret.x; p.y = G.ret.y; G.ret = null; G.dun = null; G.autoTg = null; G.path = null; $('boss').style.display = 'none'; }
+function leaveDungeon() { dunLeft(G.dun); const p = G.p; G.map = G.over; p.x = G.ret.x; p.y = G.ret.y; G.ret = null; G.dun = null; G.autoTg = null; G.path = null; $('boss').style.display = 'none'; }
 
 function findTarget(useMouse) {
   const p = G.p, m = G.map, cx = p.x, cy = p.y - 5, R = 30; let best = null, bs = 1e9;
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
-  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch')) sc(o, o.x, o.y - 6); }
+  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate') sc(o, o.x, o.y - 6); }
   for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
@@ -157,7 +160,7 @@ function doAction(e) {
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'pillar') { p.swing = .2; p.cd = .3; p.sa = Math.atan2(e.y - p.y, e.x - p.x); strike(e); }
   else if (e.t === 'chest') openChest(m, e);
-  else if (e.t === 'portal') { if (e.exit) { leaveDungeon(); sfx('kindle'); } else enterDungeon(e.tier); }
+  else if (e.t === 'portal') usePortal(e);
 }
 // ---------- auto-forage (idle play) ----------
 let _prev = null;
@@ -330,7 +333,7 @@ function tickBuilds(dt, off) {
     }
   }
 }
-function darkness() { const t = G.tod; if (G.map.kind === 'dun') return .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
+function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
 function nearLamp(tx, ty) { for (const b of G.builds) if ((b.k === 'lamp' || b.k === 'hearth') && Math.abs(b.tx - tx) <= 7 && Math.abs(b.ty - ty) <= 7) return true; return false; }
 function updateSpawns(dt) {
   const m = G.over, owned = G.plots.filter(p => p.owned);
@@ -403,7 +406,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }

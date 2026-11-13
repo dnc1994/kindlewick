@@ -15,7 +15,7 @@ function solid(map, tx, ty, fly) {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
   const t = map.tiles[ty * map.w + tx];
   if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl)) return true; }
-  else { if (t !== T_FLOOR) return true; if (fly) return false; }
+  else { if (t !== T_FLOOR && t !== T_SPIKE) return true; if (fly) return false; }
   return !!map.occ[ty * map.w + tx];
 }
 function blocked(map, x, y, r, fly) {
@@ -47,9 +47,9 @@ function genWorld() {
     G.plots.push(p); rings[p.ring].push(p);
   }
   const F = [null,
-    [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'cache', tier: 1 }],
-    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 2 }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'cache', tier: 3 }, { k: 'cache', tier: 3 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 3 }]];
+    [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
+    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -111,7 +111,7 @@ function spawnFeature(plot) {
   const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT; f.ents = [];
   const P = (e, lx, ly) => { const en = put(m, e, ox + lx, oy + ly); en.plot = plot.i; f.ents.push(en); return en; };
   if (f.k === 'wonder') { const w = P({ t: 'wonder', id: f.id }, 6, 6); for (const dx of [-1, 1]) m.occ[(oy + 6) * WORLD + ox + 6 + dx] = w; (G.wond = G.wond || {})[f.id] = w; return; }
-  if (f.k === 'dungeon') P({ t: 'portal', tier: f.tier }, 6, 6);
+  if (f.k === 'dungeon') P({ t: 'portal', tier: f.tier, kind: f.kind }, 6, 6);
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }

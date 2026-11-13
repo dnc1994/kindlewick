@@ -101,7 +101,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 // ---- 00-util.js
 'use strict';
 const TS = 16, PLOT = 12, GRID = 7, WORLD = PLOT * GRID;
-const T_LAND = 0, T_WATER = 1, T_FLOOR = 2, T_WALL = 3, T_VOID = 4, T_ICE = 5, T_PAD = 6, T_BRIDGE = 7, T_GRASS = 8;
+const T_LAND = 0, T_WATER = 1, T_FLOOR = 2, T_WALL = 3, T_VOID = 4, T_ICE = 5, T_PAD = 6, T_BRIDGE = 7, T_GRASS = 8, T_SPIKE = 9;
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -472,6 +472,7 @@ const QUESTS = [
   { t: 'A lit land', d: 'Own 12 plots.', c: () => [st('plots'), 12], r: 200 },
   { t: 'The burning throne', d: 'Clear the Cinder Vault.', c: () => [st('d2'), 1], r: 400 },
   { t: 'Daybreak', d: 'Find the Gloom Heart in the far lands and put it out.', c: () => [st('d3'), 1], r: 1500 },
+  { t: 'Side doors', d: 'Strange doorways dot the land, each with its own rules. Clear any one of them.', c: () => [dkCleared(), 1], r: 300 },
   { t: 'Sleeping giants', d: 'Shapes loom in the Gloom of the far lands. Find a wonder and awaken it.', c: () => [st('wonders'), 1], r: 400 },
   { t: 'The long light', d: 'Kindle every plot. No rush.', c: () => [st('plots'), 49], r: 5000 }
 ];
@@ -494,7 +495,7 @@ function solid(map, tx, ty, fly) {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
   const t = map.tiles[ty * map.w + tx];
   if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl)) return true; }
-  else { if (t !== T_FLOOR) return true; if (fly) return false; }
+  else { if (t !== T_FLOOR && t !== T_SPIKE) return true; if (fly) return false; }
   return !!map.occ[ty * map.w + tx];
 }
 function blocked(map, x, y, r, fly) {
@@ -526,9 +527,9 @@ function genWorld() {
     G.plots.push(p); rings[p.ring].push(p);
   }
   const F = [null,
-    [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'cache', tier: 1 }],
-    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 2 }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'cache', tier: 3 }, { k: 'cache', tier: 3 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 3 }]];
+    [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
+    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -590,7 +591,7 @@ function spawnFeature(plot) {
   const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT; f.ents = [];
   const P = (e, lx, ly) => { const en = put(m, e, ox + lx, oy + ly); en.plot = plot.i; f.ents.push(en); return en; };
   if (f.k === 'wonder') { const w = P({ t: 'wonder', id: f.id }, 6, 6); for (const dx of [-1, 1]) m.occ[(oy + 6) * WORLD + ox + 6 + dx] = w; (G.wond = G.wond || {})[f.id] = w; return; }
-  if (f.k === 'dungeon') P({ t: 'portal', tier: f.tier }, 6, 6);
+  if (f.k === 'dungeon') P({ t: 'portal', tier: f.tier, kind: f.kind }, 6, 6);
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }
@@ -761,7 +762,8 @@ function mobDie(map, e) {
   if (e.elite) { bump('elites'); const l = pick(CHEST_LOOT[Math.min(3, 1 + (st('plots') > 10 ? 1 : 0) + (st('plots') > 24 ? 1 : 0))]); dropItem(map, l[0], rint(l[1], l[2]), e.x, e.y - 4); float(e.x, e.y - 26, 'GREATER ' + d.n + ' DOWN', '#f2c14e'); sfx('chest'); }
   gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
   G.freeze = e.elite || e.boss ? .12 : .06; G.shake = Math.max(G.shake, e.elite ? .3 : .12); addBlaze(e.elite ? 25 : 6);
-  if (e.boss) {
+  if (e.boss && map.dk) dkBossDown(map, e);
+  else if (e.boss) {
     const tier = map.tier, r = map.bossRoom; bump('d' + tier, st('d' + tier) ? 0 : 1); $('boss').style.display = 'none';
     for (const o of map.ents) if (o.t === 'mob' && !o.dead) { kill(map, o); burst(o.x, o.y - 5, ['#6f4a9c'], 8, 50); }
     put(map, { t: 'chest', tier, src: 'boss', open: false }, r.mx, r.my);
@@ -782,6 +784,7 @@ function openChest(map, e) {
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 60, 160, 400][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
+  if (e.final) dunCleared(map, e);
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
@@ -796,6 +799,7 @@ function solve(plot) {
 }
 function strike(e) {
   if (e.kind === 'torch') return;
+  if (e.kind === 'lever') { resetRoom(e); return; }
   const plot = G.plots[e.plot], f = plot.feat;
   if (plot.solved) return;
   if (e.kind === 'brazier') {
@@ -820,13 +824,13 @@ function enterDungeon(tier) {
   const p = G.p; G.ret = { x: p.x, y: p.y }; G.dun = genDungeon(tier); G.map = G.dun; p.x = G.dun.spawn.x; p.y = G.dun.spawn.y; G.autoTg = null; G.path = null;
   banner(DUNGEONS[tier].n.toUpperCase(), 'Something waits at the end'); sfx('kindle'); save();
 }
-function leaveDungeon() { const p = G.p; G.map = G.over; p.x = G.ret.x; p.y = G.ret.y; G.ret = null; G.dun = null; G.autoTg = null; G.path = null; $('boss').style.display = 'none'; }
+function leaveDungeon() { dunLeft(G.dun); const p = G.p; G.map = G.over; p.x = G.ret.x; p.y = G.ret.y; G.ret = null; G.dun = null; G.autoTg = null; G.path = null; $('boss').style.display = 'none'; }
 
 function findTarget(useMouse) {
   const p = G.p, m = G.map, cx = p.x, cy = p.y - 5, R = 30; let best = null, bs = 1e9;
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
-  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch')) sc(o, o.x, o.y - 6); }
+  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate') sc(o, o.x, o.y - 6); }
   for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
@@ -852,7 +856,7 @@ function doAction(e) {
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'pillar') { p.swing = .2; p.cd = .3; p.sa = Math.atan2(e.y - p.y, e.x - p.x); strike(e); }
   else if (e.t === 'chest') openChest(m, e);
-  else if (e.t === 'portal') { if (e.exit) { leaveDungeon(); sfx('kindle'); } else enterDungeon(e.tier); }
+  else if (e.t === 'portal') usePortal(e);
 }
 // ---------- auto-forage (idle play) ----------
 let _prev = null;
@@ -1025,7 +1029,7 @@ function tickBuilds(dt, off) {
     }
   }
 }
-function darkness() { const t = G.tod; if (G.map.kind === 'dun') return .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
+function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
 function nearLamp(tx, ty) { for (const b of G.builds) if ((b.k === 'lamp' || b.k === 'hearth') && Math.abs(b.tx - tx) <= 7 && Math.abs(b.ty - ty) <= 7) return true; return false; }
 function updateSpawns(dt) {
   const m = G.over, owned = G.plots.filter(p => p.owned);
@@ -1098,7 +1102,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
@@ -1237,6 +1241,9 @@ const FEATS = [
   ['build', 'Homemaker', 'Have 12 buildings standing', () => [G.builds.length - 1, 12], 150], ['shrine', 'Shrine Keeper', 'Awaken 4 shrines', () => [st('puzzles'), 4], 400, 1],
   ['rich1', 'Glowing', 'Earn 1,000 Glow', () => [st('earned'), 1000], 100], ['rich2', 'Radiant', 'Earn 20,000 Glow', () => [st('earned'), 20000], 1000, 1],
   ['won1', 'Waker', 'Awaken a wonder', () => [st('wonders'), 1], 300, 1], ['won5', 'The World Remembers', 'Awaken all 5 wonders', () => [st('wonders'), 5], 3000, 1], ['bridge', 'Bridge Builder', 'Build 8 bridges', () => [st('b_bridge'), 8], 100],
+  ['dk3', 'Delver', 'Clear 3 different special dungeons', () => [dkCleared(), 3], 400, 1], ['dk5', 'Dungeon Master', 'Clear all 5 special dungeons', () => [dkCleared(), 5], 1500, 1],
+  ['pit5', 'Pit Fighter', 'Survive wave 5 in the Howling Pit', () => [st('pit'), 5], 200], ['pit10', 'Champion', 'Survive wave 10 in the Howling Pit', () => [st('pit'), 10], 800, 1],
+  ['well5', 'Deep Diver', 'Reach depth 5 in the Bottomless Well', () => [st('well'), 5], 300], ['well15', 'Abyss Walker', 'Reach depth 15 in the Bottomless Well', () => [st('well'), 15], 2000, 1],
   ['disc1', 'Curious', 'Discover 12 kinds of item', () => [st('disc'), 12], 80], ['disc2', 'Collector', 'Discover 28 kinds of item', () => [st('disc'), 28], 600, 1]
 ];
 function checkFeats() {
@@ -1433,6 +1440,240 @@ function drawMapTop(ox, oy, t) { // after lighting
   }
 }
 
+// ---- 47-dungeons.js
+// Special dungeons: each plays by different rules. Story dungeons (bosses + relics) stay in 30-world.js.
+const DKINDS = {
+  mine: { n: 'The Glittering Deep', d: 'Grab all you can before the Gloom rises', cd: 150, tint: 'rgba(138,90,60,.22)' },
+  arena: { n: 'The Howling Pit', d: 'Wave after wave. Leave whenever you like', cd: 120, tint: 'rgba(208,72,63,.16)' },
+  vault: { n: 'The Clockwork Vault', d: 'Mind the spikes. Dash is your friend', cd: 180, tint: 'rgba(90,169,230,.14)' },
+  maze: { n: 'The Lightless Maze', d: 'Your wax marks where you have been', cd: 180, tint: 'rgba(20,10,40,.3)' },
+  temple: { n: 'The Sliding Temple', d: 'Push the stones onto the plates', cd: 240, tint: 'rgba(79,179,191,.16)' },
+  well: { n: 'The Bottomless Well', d: 'How deep can you go?', cd: 0, tint: 'rgba(58,110,165,.2)' }
+};
+const SPECIALS = ['mine', 'arena', 'vault', 'maze', 'temple'];
+const POOL = [null, ['gloomling', 'gloomling', 'husk'], ['gloomling', 'husk', 'cinderimp', 'thornback'], ['husk', 'cinderimp', 'frostmoth', 'bogtoad', 'thornback']];
+const dtier = () => clamp(1 + Math.floor(st('plots') / 14), 1, 3);
+const dkCleared = () => SPECIALS.filter(k => st('dk_' + k)).length;
+SPR.archK = { mine: mk(ARCH, { P: 'o', p: 'f', V: 'N' }), arena: mk(ARCH, { P: 'r', p: 'm', V: '#3a1620' }), vault: mk(ARCH, { P: 'S', p: 'i', V: 'K' }), maze: mk(ARCH, { P: 'k', p: 'K', V: 'k' }), temple: mk(ARCH, { P: 'C', p: 'w', V: 'd' }), well: mk(ARCH, { P: 'B', p: 'b', V: 'k' }), down: mk(ARCH, { P: 'k', p: 'c', V: 'K' }) };
+SPR.block = mk(['.kkkkkkkkkkkk.', 'kWWWWWWWWWWWsk', 'kWssssssssssSk', 'kWssskkkksssSk', 'kWsskccccksSSk', 'kWsskcwcckssSk', 'kWsskccccksSSk', 'kWssskkkksssSk', 'kWssssssssssSk', 'kWsSSSSSSSSSSk', 'ksSSSSSSSSSSSk', 'kkkkkkkkkkkkkk', '.kKKKKKKKKKKk.']);
+SPR.gate = mk(['kkkkkkkkkkkkkkkk', 'kSSkSSkSSkSSkSSk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kkkkkkkkkkkkkkkk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kkkkkkkkkkkkkkkk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kiSkiSkiSkiSkiSk', 'kSSkSSkSSkSSkSSk', 'kkkkkkkkkkkkkkkk']);
+SPR.lever = mk(['......kk..', '.....krrk.', '.....krrk.', '....knk...', '....knk...', '...knk....', '...knk....', '.kkkkkkkk.', 'kSssssssSk', 'kSSSSSSSSk', 'kkkkkkkkkk']);
+// ---------- shared helpers ----------
+function dmap(W, H, dk) { const m = newMap(W, H, 'dun'); m.tiles.fill(T_VOID); m.dk = dk; m.name = DKINDS[dk].n; m.tint = DKINDS[dk].tint; m.dark = { mine: .6, arena: .58, vault: .5, temple: .42, well: .68 }[dk]; m.tier = dtier(); return m; }
+function dcarve(m, x, y, w, h, t = T_FLOOR) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i > 0 && j > 0 && i < m.w - 1 && j < m.h - 1) m.tiles[j * m.w + i] = t; }
+function wallify(m) {
+  const W = m.w, H = m.h;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m.tiles[y * W + x] === T_VOID) {
+    let f = false; for (let j = -1; j <= 1 && !f; j++) for (let i = -1; i <= 1; i++) { const X2 = x + i, Y2 = y + j; if (X2 >= 0 && Y2 >= 0 && X2 < W && Y2 < H) { const t = m.tiles[Y2 * W + X2]; if (t === T_FLOOR || t === T_SPIKE) { f = true; break; } } }
+    if (f) m.tiles[y * W + x] = T_WALL;
+  }
+}
+const dfree = (m, x, y) => x > 0 && y > 0 && x < m.w - 1 && y < m.h - 1 && m.tiles[y * m.w + x] === T_FLOOR && !m.occ[y * m.w + x];
+function dpick(m, x0, y0, x1, y1, ax, ay, ar = 0) { for (let i = 0; i < 80; i++) { const x = rint(x0, x1), y = rint(y0, y1); if (dfree(m, x, y) && (!ar || Math.hypot(x - ax, y - ay) > ar)) return [x, y]; } return null; }
+function torch(m, x, y) { if (dfree(m, x, y)) put(m, { t: 'pillar', kind: 'torch', lit: true }, x, y); }
+function dmob(m, k, x, y, scale = 1, extra) { const e = spawnMob(m, k, x * TS + 8, y * TS + 10, Object.assign({ guard: true }, extra)); e.hp *= scale; return e; }
+function dnode(m, x, y, pool, gildCh = .2) { const k = pick(pool), g = Math.random() < gildCh; put(m, { t: 'node', k, hp: NODES[k].hp * (g ? 2 : 1), hit: 0, gild: g }, x, y); }
+const orePool = () => ['rock', 'coalrock', 'ironrock', 'goldrock', 'crystal', 'obsidian'].filter(k => (NODES[k].tier || 0) <= G.p.gear.pick);
+function ellipseRoom(m, cx, cy, rx, ry) { for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) if (((x - cx) / (rx + .3)) ** 2 + ((y - cy) / (ry + .3)) ** 2 < 1) dcarve(m, x, y, 1, 1); }
+function genCave(m) { // cellular-automata cave; m.region = floor tiles in walking order from the spawn
+  const W = m.w, H = m.h;
+  for (let tries = 0; tries < 40; tries++) {
+    let g = new Uint8Array(W * H);
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) g[y * W + x] = Math.random() < .47 ? 1 : 0;
+    for (let it = 0; it < 4; it++) { const n = new Uint8Array(W * H); for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { let c = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) c += g[(y + j) * W + x + i]; n[y * W + x] = c >= 5 ? 1 : 0; } g = n; }
+    let s = -1; for (let r = 0; r < 12 && s < 0; r++) for (let i = -r; i <= r && s < 0; i++) { const k = (H >> 1) * W + (W >> 1) + i + r * W; if (g[k]) s = k; }
+    if (s < 0) continue;
+    const q = [s], seen = new Uint8Array(W * H); seen[s] = 1;
+    for (let h = 0; h < q.length; h++) for (const d of [1, -1, W, -W]) { const n = q[h] + d; if (g[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
+    if (q.length < W * H * .22) continue;
+    for (const k of q) m.tiles[k] = T_FLOOR; m.region = q; return;
+  }
+  dcarve(m, 4, 4, W - 8, H - 8); m.region = []; for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) m.region.push(y * W + x);
+}
+const rxy = (m, k) => [k % m.w, (k / m.w) | 0];
+function spikeLane(m, x0, x1, y, h) { for (let x = x0; x < x1;) { const w = rint(1, 3); for (let i = 0; i < w && x + i < x1; i++) dcarve(m, x + i, y, 1, h, T_SPIKE); x += w + rint(2, 4); } }
+const spikeUp = (tx, ty, t) => ((t * 1 + tx * .33 + ty * .11) % 2.4) < .95;
+// ---------- generators ----------
+const GEN = {
+  mine(m) {
+    genCave(m); const R = m.region, [sx, sy] = rxy(m, R[0]), pool = orePool();
+    m.spawn = { x: sx * TS + 8, y: sy * TS + 10 }; for (let i = 1; i < 12; i++) { const [x, y] = rxy(m, R[i]); if (Math.hypot(x - sx, y - sy) >= 1.5 && dfree(m, x, y)) { put(m, { t: 'portal', tier: 4, exit: true }, x, y); break; } }
+    for (let i = 0; i < 70; i++) { const [x, y] = rxy(m, R[rint(14, R.length - 1)]); if (dfree(m, x, y)) dnode(m, x, y, pool, .22); }
+    for (let i = 0; i < 9; i++) { const [x, y] = rxy(m, R[rint(14, R.length - 1)]); if (dfree(m, x, y)) put(m, { t: 'node', k: 'glowshroom', hp: 3, hit: 0 }, x, y); }
+    for (let i = 0; i < 2 + m.tier; i++) { const [x, y] = rxy(m, R[rint(R.length >> 1, R.length - 1)]); dmob(m, 'husk', x, y); }
+    m.timer = m.t0 = 80; m.tick = (m, dt) => {
+      m.timer -= dt; $('boss').style.display = 'block'; $('bossn').textContent = 'The Gloom rises in ' + Math.ceil(m.timer) + 's'; $('bossf').style.width = clamp(m.timer / m.t0 * 100, 0, 100) + '%';
+      if (m.timer <= 0) { bump('dk_mine'); leaveDungeon(); banner('THE DEEP CLOSES', 'You kept everything you carried'); sfx('kindle'); }
+    };
+  },
+  arena(m) {
+    const cx = 16, cy = 14; ellipseRoom(m, cx, cy, 10, 8); m.cx = cx; m.cy = cy;
+    for (let i = 0; i < 6; i++) torch(m, Math.round(cx + Math.cos(i / 6 * 6.28 + .5) * 8.5), Math.round(cy + Math.sin(i / 6 * 6.28 + .5) * 6.6));
+    put(m, { t: 'portal', tier: 4, exit: true }, cx, cy - 7); m.spawn = { x: cx * TS + 8, y: (cy + 1) * TS + 10 }; m.wave = 0; m.wt = 3; m.n = 1;
+    m.tick = (m, dt) => {
+      let alive = 0; for (const e of m.ents) if (e.t === 'mob' && !e.dead) alive++;
+      if (!alive) {
+        if (m.wave > 0 && !m.paid) {
+          m.paid = 1; G.stats.pit = Math.max(st('pit'), m.wave); if (m.wave >= 5) G.stats.dk_arena = 1;
+          dropItem(m, 'glow', 14 * m.wave * m.tier, cx * TS + 8, cy * TS + 8); sfx('done');
+          if (m.wave % 3 === 0) { const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]) + Math.floor(m.wave / 3), cx * TS + 8, cy * TS + 8); float(cx * TS + 8, cy * TS - 10, 'BONUS!', '#f2c14e'); sfx('chest'); }
+        }
+        m.wt -= dt;
+        if (m.wt <= 0) {
+          m.wave++; m.paid = 0; m.wt = 3.5; banner('WAVE ' + m.wave, m.wave % 3 === 0 ? 'Something big is coming' : ''); sfx('nope');
+          m.n = Math.min(9, 2 + Math.floor(m.wave * .8));
+          for (let i = 0; i < m.n; i++) { const a = rnd(6.28), e = dmob(m, pick(POOL[m.tier]), Math.round(cx + Math.cos(a) * 7), Math.round(cy + Math.sin(a) * 5.5), 1 + m.wave * .12, { wasHit: true }); if (m.wave % 3 === 0 && i === 0) { e.elite = true; e.hp *= 3; } burst(e.x, e.y - 4, ['#6f4a9c', '#3a2548'], 10, 50); }
+        }
+      }
+      $('boss').style.display = 'block'; $('bossn').textContent = m.wave ? 'Wave ' + m.wave + (alive ? '' : ' cleared') : 'Get ready'; $('bossf').style.width = (alive ? alive / m.n : 1 - m.wt / 3.5) * 100 + '%';
+    };
+  },
+  vault(m) {
+    for (const y of [3, 12, 21]) dcarve(m, 3, y, 52, 4);
+    dcarve(m, 51, 3, 4, 13); dcarve(m, 3, 12, 4, 13); dcarve(m, 47, 19, 9, 8);
+    for (const y of [3, 12, 21]) spikeLane(m, 9, 46, y, 4);
+    for (const y0 of [3, 12]) for (const ax of [rint(12, 24), rint(30, 42)]) { dcarve(m, ax, y0 + 4, 3, 3); dcarve(m, ax, y0 + 4, 3, 1, T_SPIKE); put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, ax + 1, y0 + 6); }
+    put(m, { t: 'chest', tier: m.tier, src: 'special', final: true, open: false }, 52, 23);
+    for (const [x, y] of [[3, 3], [3, 6], [54, 3], [54, 15], [3, 24], [47, 19], [55, 19], [47, 26], [55, 26]]) torch(m, x, y);
+    put(m, { t: 'portal', tier: 4, exit: true }, 5, 3); m.spawn = { x: 5 * TS + 8, y: 5 * TS + 10 };
+    if (m.tier > 1) for (let i = 0; i < m.tier; i++) dmob(m, 'frostmoth', rint(14, 44), pick([4, 13, 22]));
+  },
+  maze(m) {
+    const CW = 13, CH = 9, seen = new Uint8Array(CW * CH), dep = new Int16Array(CW * CH), deg = new Uint8Array(CW * CH), st2 = [0]; seen[0] = 1;
+    const cell = (c) => [1 + (c % CW) * 3, 1 + ((c / CW) | 0) * 3]; dcarve(m, 1, 1, 2, 2);
+    while (st2.length) {
+      const c = st2[st2.length - 1], cx = c % CW, cy = (c / CW) | 0;
+      const o = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [cx + a, cy + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < CW && b < CH && !seen[b * CW + a]);
+      if (!o.length) { st2.pop(); continue; }
+      const [nx, ny] = pick(o), n = ny * CW + nx; seen[n] = 1; dep[n] = dep[c] + 1; deg[c]++; deg[n]++; st2.push(n);
+      dcarve(m, 1 + nx * 3, 1 + ny * 3, 2, 2);
+      if (nx !== cx) dcarve(m, 1 + Math.min(cx, nx) * 3 + 2, 1 + cy * 3, 1, 2); else dcarve(m, 1 + cx * 3, 1 + Math.min(cy, ny) * 3 + 2, 2, 1);
+    }
+    let goal = 0; for (let i = 0; i < CW * CH; i++) if (dep[i] > dep[goal]) goal = i;
+    const [gx, gy] = cell(goal); put(m, { t: 'chest', tier: m.tier, src: 'special', final: true, open: false }, gx, gy); torch(m, gx + 1, gy);
+    const ends = shuffle([...Array(CW * CH).keys()].filter(i => deg[i] === 1 && i !== 0 && i !== goal && dep[i] > 5)).slice(0, 4);
+    for (const e of ends) { const [x, y] = cell(e); put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, x, y); }
+    for (let i = 0; i < 3 + m.tier; i++) { const c = rint(CW, CW * CH - 1), [x, y] = cell(c); if (dep[c] > 4 && dfree(m, x + 1, y + 1)) dmob(m, pick(POOL[m.tier]), x + 1, y + 1); }
+    put(m, { t: 'portal', tier: 4, exit: true }, 1, 1); m.spawn = { x: 2 * TS + 8, y: 2 * TS + 10 }; m.dark = .94; m.light = -14; m.crumb = true;
+  },
+  temple(m) {
+    const picks = shuffle([1, 2, 3, 4]).slice(0, 2).sort((a, b) => a - b); picks.unshift(0);
+    m.plate = new Uint8Array(m.w * m.h); m.zone = new Uint8Array(m.w * m.h); m.open = [];
+    dcarve(m, 1, 4, 3, 3); dcarve(m, 4, 5, 1, 1); put(m, { t: 'portal', tier: 4, exit: true }, 1, 4); m.spawn = { x: 2 * TS + 8, y: 5 * TS + 10 };
+    picks.forEach((li, r) => {
+      const ox = 5 + r * 13, oy = 2, L = TEMPLE[li];
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 9; x++) {
+        const ch = L[y][x], tx = ox + x, ty = oy + y, i = ty * m.w + tx; if (ch === '#') continue;
+        m.tiles[i] = T_FLOOR; m.zone[i] = r + 1;
+        if (ch === 'B') put(m, { t: 'block', room: r, hx: tx, hy: ty }, tx, ty); else if (ch === 'P') m.plate[i] = r + 1;
+      }
+      put(m, { t: 'pillar', kind: 'lever', room: r }, ox, oy); m.zone[oy * m.w + ox] = 0;
+      dcarve(m, ox + 9, oy + 3, 4, 1); put(m, { t: 'gate', room: r }, ox + 10, oy + 3);
+      torch(m, ox + 8, oy); torch(m, ox + 8, oy + 6);
+    });
+    const fx = 5 + 3 * 13; dcarve(m, fx, 3, 5, 5); put(m, { t: 'chest', tier: m.tier, src: 'special', final: true, open: false }, fx + 2, 5); torch(m, fx, 3); torch(m, fx + 4, 3);
+    m.chk = 0; m.tick = templeTick;
+  },
+  well(m, depth) {
+    m.depth = depth; m.name = 'The Well, depth ' + depth; m.tier = clamp(1 + Math.floor(depth / 4), 1, 3);
+    const sc = 1 + depth * .18, kind = depth % 5 === 0 ? 'boss' : pick(['cave', 'cave', 'spikes', 'ring']), stairs = (x, y) => put(m, { t: 'portal', tier: 4, down: true }, x, y);
+    if (kind === 'cave') {
+      genCave(m); const R = m.region, [sx, sy] = rxy(m, R[0]); m.spawn = { x: sx * TS + 8, y: sy * TS + 10 };
+      for (let i = 1; i < 12; i++) { const [x, y] = rxy(m, R[i]); if (Math.hypot(x - sx, y - sy) >= 1.5 && dfree(m, x, y)) { put(m, { t: 'portal', tier: 4, exit: true }, x, y); break; } }
+      for (let i = R.length - 1; i > 0; i--) { const [x, y] = rxy(m, R[i]); if (dfree(m, x, y)) { stairs(x, y); break; } }
+      for (let i = 0; i < Math.min(10, 3 + (depth >> 1)); i++) { const [x, y] = rxy(m, R[rint(R.length >> 2, R.length - 1)]); dmob(m, pick(POOL[m.tier]), x, y, sc); }
+      for (let i = 0; i < 10; i++) { const [x, y] = rxy(m, R[rint(14, R.length - 1)]); if (dfree(m, x, y)) dnode(m, x, y, orePool(), .15); }
+      const [cx2, cy2] = rxy(m, R[R.length >> 1]); if (dfree(m, cx2, cy2)) put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, cx2, cy2);
+    } else if (kind === 'spikes') {
+      dcarve(m, 3, 4, 32, 4); dcarve(m, 3, 12, 32, 4); dcarve(m, 32, 4, 3, 12); spikeLane(m, 8, 30, 4, 4); spikeLane(m, 8, 30, 12, 4);
+      put(m, { t: 'portal', tier: 4, exit: true }, 3, 4); m.spawn = { x: 4 * TS + 8, y: 6 * TS + 10 }; stairs(3, 13); put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, 33, 10);
+      for (let i = 0; i < 1 + (depth >> 2); i++) dmob(m, 'frostmoth', rint(12, 28), pick([5, 13]), sc); torch(m, 3, 7); torch(m, 34, 4); torch(m, 3, 15);
+    } else {
+      const cx = 16, cy = 13; ellipseRoom(m, cx, cy, 9, 7); m.cx = cx; m.cy = cy; put(m, { t: 'portal', tier: 4, exit: true }, cx, cy - 6); m.spawn = { x: cx * TS + 8, y: (cy + 4) * TS + 10 };
+      for (let i = 0; i < 4; i++) torch(m, Math.round(cx + Math.cos(i * 1.57 + .8) * 7.5), Math.round(cy + Math.sin(i * 1.57 + .8) * 5.5));
+      if (kind === 'boss') { const b = dmob(m, ['boss1', 'boss2', 'boss3'][(depth / 5 - 1) % 3], cx, cy - 2, 1 + depth * .08, { boss: true }); m.boss = b; }
+      else for (let i = 0; i < Math.min(10, 4 + (depth >> 1)); i++) { const a = rnd(6.28); dmob(m, pick(POOL[m.tier]), Math.round(cx + Math.cos(a) * 6), Math.round(cy + Math.sin(a) * 4), sc, { wasHit: true }); }
+      m.tick = (m) => { if (m.done) return; for (const e of m.ents) if (e.t === 'mob' && !e.dead) return; m.done = 1; put(m, { t: 'portal', tier: 4, down: true }, cx, cy - 1); if (kind !== 'boss') put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, cx + 2, cy); sfx('done'); float(cx * TS + 8, cy * TS - 20, 'THE WAY DOWN OPENS', '#9be3e8'); };
+    }
+  }
+};
+const DSIZE = { mine: [46, 36], arena: [32, 28], vault: [58, 30], maze: [41, 29], temple: [51, 13], well: [38, 28] };
+// push-block rooms: 9x7, entry at the left middle, exit at the right middle. Each one is solver-checked in test/sokoban.mjs
+const TEMPLE = [
+  ['.........', '.........', '..B...P..', '.........', '..P...B..', '.........', '.........'],
+  ['....#....', '.B..#..P.', '....#....', '.........', '....#....', '.P..#..B.', '....#....'],
+  ['.........', '.##...##.', '.#P.B.P#.', '.........', '.#..B..#.', '.##...##.', '.........'],
+  ['..P......', '.........', '..B.#.B..', '....#....', '..B.#.P..', '.........', '..P......'],
+  ['...#.....', '.B.#..P..', '...#.....', '.........', '...#.....', '.B.#..P..', '...#.....']
+];
+function templeTick(m, dt) {
+  const p = G.p, K = INP.k, ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), iy = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  let pushing = false;
+  if ((ix !== 0) !== (iy !== 0)) {
+    const bx = Math.floor((p.x + ix * 10) / TS), by = Math.floor((p.y - 1 + iy * 10) / TS), o = m.occ[by * m.w + bx];
+    if (o && o.t === 'block') {
+      pushing = true; m.push = (m.push || 0) + dt;
+      if (m.push > .2) {
+        m.push = 0; const nx = bx + ix, ny = by + iy, ni = ny * m.w + nx;
+        if (m.tiles[ni] === T_FLOOR && !m.occ[ni] && m.zone[ni] === o.room + 1) { m.occ[by * m.w + bx] = null; m.occ[ni] = o; o.tx = nx; o.ty = ny; o.x = nx * TS + 8; o.y = ny * TS + 14; o.hitT = G.time; sfx('chop'); burst(o.x, o.y, ['#9aa0a8', '#6b6f7a'], 5, 30); if (m.plate[ni]) note(5); }
+        else sfx('nope');
+      }
+    }
+  }
+  if (!pushing) m.push = 0;
+  m.chk -= dt; if (m.chk > 0) return; m.chk = .2;
+  for (let r = 0; r < 3; r++) {
+    if (m.open[r]) continue; let ok = true, any = false;
+    for (let i = 0; i < m.plate.length; i++) if (m.plate[i] === r + 1) { any = true; const o = m.occ[i]; if (!o || o.t !== 'block') { ok = false; break; } }
+    if (ok && any) { m.open[r] = 1; for (const e of m.ents) if (e.t === 'gate' && e.room === r) { kill(m, e); burst(e.x, e.y - 6, ['#c7d0d9', '#9be3e8'], 16, 70); float(e.x, e.y - 22, 'OPEN', '#9be3e8'); } sfx('level'); gainXP(20); }
+  }
+}
+function resetRoom(e) {
+  const m = G.map; if (m.open[e.room]) return;
+  for (const b of m.ents) if (b.t === 'block' && b.room === e.room) m.occ[b.ty * m.w + b.tx] = null;
+  for (const b of m.ents) if (b.t === 'block' && b.room === e.room) { b.tx = b.hx; b.ty = b.hy; b.x = b.hx * TS + 8; b.y = b.hy * TS + 14; m.occ[b.hy * m.w + b.hx] = b; b.hitT = G.time; }
+  sfx('tick'); float(e.x, e.y - 18, 'RESET', '#cfc6b8');
+}
+// ---------- entering, leaving, floors ----------
+function setDun(m) { const p = G.p; G.dun = G.map = m; p.x = m.spawn.x; p.y = m.spawn.y; p.vx = p.vy = p.kx = p.ky = 0; G.autoTg = null; G.path = null; G.fish = null; $('boss').style.display = 'none'; }
+function makeDun(kind, depth) { const [W, H] = DSIZE[kind], m = dmap(W, H, kind); GEN[kind](m, depth); wallify(m); return m; }
+function cdLeft(kind) { return Math.max(0, Math.ceil((st('cd_' + kind) - Date.now()) / 1000)); }
+function enterKind(kind) {
+  const k = DKINDS[kind], left = cdLeft(kind), p = G.p;
+  if (left > 0) { float(p.x, p.y - 26, 'RESETTLING ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2), '#e0584e'); sfx('nope'); return; }
+  G.ret = { x: p.x, y: p.y }; const depth = kind === 'well' ? 1 + 5 * Math.floor(Math.max(0, st('well') - 1) / 5) : 0;
+  setDun(makeDun(kind, depth)); banner(kind === 'well' ? 'DEPTH ' + depth : k.n.toUpperCase(), k.d); sfx('kindle'); save();
+}
+function nextFloor() { const d = G.dun.depth + 1; G.stats.well = Math.max(st('well'), d); if (d >= 5) G.stats.dk_well = 1; setDun(makeDun('well', d)); banner('DEPTH ' + d, d % 5 === 0 ? 'Something guards this floor' : ''); sfx('kindle'); gainXP(10 + d * 2); }
+function dunLeft(m) { if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
+function usePortal(e) { if (e.exit) { leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
+function portalLabel(e) {
+  if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;
+  const l = cdLeft(e.kind); return l ? 'RESETTLING ' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) : DKINDS[e.kind].n + (e.kind === 'well' && st('well') ? ' (BEST ' + st('well') + ')' : e.kind === 'arena' && st('pit') ? ' (BEST WAVE ' + st('pit') + ')' : '');
+}
+function dunCleared(m, e) { // the final chest of a special dungeon was opened
+  bump('dk_' + m.dk); dropItem(m, 'glow', 80 * m.tier * m.tier, e.x, e.y); gainXP(60 * m.tier); banner(m.name.toUpperCase(), 'Cleared'); sfx('level');
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) if (dfree(m, e.tx + a, e.ty + b)) { put(m, { t: 'portal', tier: 4, exit: true }, e.tx + a, e.ty + b); break; }
+}
+function dkBossDown(m, e) { $('boss').style.display = 'none'; put(m, { t: 'chest', tier: m.tier, src: 'special', open: false }, m.cx + 2, m.cy); banner(MOBS[e.k].n.toUpperCase() + ' FALLS', 'Depth ' + m.depth); sfx('level'); G.shake = .6; }
+function tickDun(dt) {
+  const m = G.dun, p = G.p; if (!m || G.map !== m) return;
+  const ti = Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS);
+  if (m.tiles[ti] === T_SPIKE && spikeUp(ti % m.w, (ti / m.w) | 0, G.time) && p.inv <= 0 && !(p.dashT > 0)) hurt(1, p.x - (p.vx || 0) * .1 + rnd(-1, 1), p.y - (p.vy || 0) * .1);
+  if (m.crumb) m.path[ti] = 1;
+  if (m.tick) m.tick(m, dt);
+}
+function dunTile(m, tx, ty, sx, sy, tile, t) {
+  if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); }
+  const i = ty * m.w + tx;
+  if (tile === T_SPIKE) {
+    const up = spikeUp(tx, ty, t), warn = !up && spikeUp(tx, ty, t + .35);
+    for (const [a, b] of [[2, 3], [9, 3], [5, 9], [12, 9]]) { if (up) { X.fillStyle = '#1a1423'; X.fillRect(sx + a - 1, sy + b + 2, 5, 3); X.fillStyle = '#c7d0d9'; X.fillRect(sx + a, sy + b, 3, 4); X.fillStyle = '#ffffff'; X.fillRect(sx + a + 1, sy + b - 2, 1, 3); } else { X.fillStyle = '#1a1423'; X.fillRect(sx + a, sy + b + 2, 3, 2); if (warn) { X.fillStyle = '#c7d0d9'; X.fillRect(sx + a + 1, sy + b + 2, 1, 1); } } }
+  }
+  if (m.plate && m.plate[i]) { const on = m.occ[i] && m.occ[i].t === 'block'; X.fillStyle = '#1a1423'; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#f2c14e'; X.fillRect(sx + 3, sy + 3, 10, 10); X.fillStyle = on ? '#4fb3bf' : '#e58b3a'; X.fillRect(sx + 5, sy + 5, 6, 6); }
+  if (m.crumb && m.path[i]) { X.fillStyle = '#f4ecd8'; X.fillRect(sx + 7, sy + 8, 2, 2); X.fillStyle = '#cfc6b8'; X.fillRect(sx + 7, sy + 10, 2, 1); }
+}
+
 // ---- 50-render.js
 // Rendering: tiles, entities, lighting, minimap.
 let C, X, LC, LX, VW = 400, VH = 225, SCALE = 3, fogPat = null;
@@ -1450,8 +1691,10 @@ function sprBase(e) { // sprite + whether it is "lit"
     case 'wonder': return SPR.wonder[e.id][st('w_' + e.id) ? 1 : 0];
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
-    case 'portal': return SPR.arch[e.tier];
-    case 'pillar': return e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
+    case 'portal': return e.down ? SPR.archK.down : e.kind ? SPR.archK[e.kind] : SPR.arch[e.tier];
+    case 'block': return SPR.block;
+    case 'gate': return SPR.gate;
+    case 'pillar': return e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
   }
 }
 function drawEnt(e, ox, oy, t) {
@@ -1552,8 +1795,8 @@ function render(dt) {
       if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
-    } else if (tile === T_FLOOR) X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy);
-    else if (tile === T_WALL) X.drawImage(GT.dwall, sx, sy);
+    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk) dunTile(m, tx, ty, sx, sy, tile, t); }
+    else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
   if (over) drawMapUnder(ox, oy, t);
   // entities, y-sorted
@@ -1587,7 +1830,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0));
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
@@ -1603,7 +1846,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -1715,7 +1958,7 @@ const UI = {
     const q = QUESTS[G.quest];
     if (q) { const [c, n] = q.c(); $('quest').innerHTML = `<b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small>`; } else $('quest').innerHTML = '<b>The land is lit.</b><small>Thank you for playing.</small>';
     $('autob').classList.toggle('on', G.auto); $('muteb').classList.toggle('on', !AU.mute);
-    const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? DUNGEONS[G.dun.tier].n : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));
+    const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? (G.dun.name || DUNGEONS[G.dun.tier].n) : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));
   }
 };
 const _toasts = {};

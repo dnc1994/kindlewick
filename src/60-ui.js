@@ -83,7 +83,7 @@ const UI = {
     const q = QUESTS[G.quest];
     if (q) { const [c, n] = q.c(); $('quest').innerHTML = `<b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small>`; } else $('quest').innerHTML = '<b>The land is lit.</b><small>Thank you for playing.</small>';
     $('autob').classList.toggle('on', G.auto); $('muteb').classList.toggle('on', !AU.mute);
-    const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? DUNGEONS[G.dun.tier].n : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));
+    const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? (G.dun.name || DUNGEONS[G.dun.tier].n) : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));
   }
 };
 const _toasts = {};

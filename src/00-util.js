@@ -1,6 +1,6 @@
 'use strict';
 const TS = 16, PLOT = 12, GRID = 7, WORLD = PLOT * GRID;
-const T_LAND = 0, T_WATER = 1, T_FLOOR = 2, T_WALL = 3, T_VOID = 4, T_ICE = 5, T_PAD = 6, T_BRIDGE = 7, T_GRASS = 8;
+const T_LAND = 0, T_WATER = 1, T_FLOOR = 2, T_WALL = 3, T_VOID = 4, T_ICE = 5, T_PAD = 6, T_BRIDGE = 7, T_GRASS = 8, T_SPIKE = 9;
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
