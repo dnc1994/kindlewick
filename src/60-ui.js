@@ -55,7 +55,10 @@ const UI = {
           h += `<div class="row">${img(g === 'vessel' ? 'heart' : g, 'b')}<div class="g"><b>${G2.n[lv]}</b>${c ? ` &rarr; <b style="color:var(--gold)">${G2.n[lv + 1]}</b>` : ' <small>(best)</small>'}<br><small>${G2.d}</small><br>${c ? costHTML(c) : ''}</div>${c ? `<button data-act="up:${g}" ${canAfford(c) ? '' : 'disabled'}>Upgrade</button>` : ''}</div>`;
         }
       }
+      if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
+    } else if (k === 'wonder') {
+      title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
       title = 'Journal';
       h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join('');
@@ -103,6 +106,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
+    case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;
   }

@@ -3,7 +3,7 @@ let G = null;
 const SAVE_KEY = 'kindlewick_save_1';
 const has = s => !!G.p.skills[s];
 function newMap(w, h, kind) { return { w, h, kind, tiles: new Uint8Array(w * h), occ: new Array(w * h).fill(null), path: new Uint8Array(w * h), ents: [] }; }
-const plotAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= WORLD || ty >= WORLD) ? null : G.plots[Math.floor(ty / PLOT) * GRID + Math.floor(tx / PLOT)];
+const plotAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= WORLD || ty >= WORLD) ? null : G.plots[G.pidx[ty * WORLD + tx]];
 function biomeOf(px, py) {
   const dx = px - 3, dy = py - 3, d = Math.max(Math.abs(dx), Math.abs(dy));
   if (d === 0) return 'meadow';
@@ -14,7 +14,7 @@ function biomeOf(px, py) {
 function solid(map, tx, ty, fly) {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
   const t = map.tiles[ty * map.w + tx];
-  if (map.kind === 'over') { if (!plotAt(tx, ty).owned) return true; if (fly) return false; if (t === T_WATER) return true; }
+  if (map.kind === 'over') { const pl = plotAt(tx, ty); if (!pl.owned) return true; if (fly) return false; if (t === T_WATER && !walkWater(pl)) return true; }
   else { if (t !== T_FLOOR) return true; if (fly) return false; }
   return !!map.occ[ty * map.w + tx];
 }
@@ -51,13 +51,27 @@ function genWorld() {
     [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 2 }],
     [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'cache', tier: 3 }, { k: 'cache', tier: 3 }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'cache', tier: 3 }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
+  const r2 = mulberry(G.seed ^ 0x5eed);
+  for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
+  // organic plot shapes: every tile belongs to the plot found at a noise-warped position
+  const S = G.seed, prot = (p, lx, ly) => (p.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) || (p.ring === 0 && lx >= 1 && lx <= 10 && ly >= 1 && ly <= 10);
+  G.pidx = new Uint8Array(WORLD * WORLD);
+  const river = (tx, ty) => Math.abs(tx - (21 + (vnoise(ty / 9, 3, S + 20) - .5) * 11)) < 1.25 || Math.abs(tx - (62 + (vnoise(ty / 9, 8, S + 21) - .5) * 11)) < 1.25 || (Math.abs(ty - (65 + (vnoise(tx / 9, 5, S + 22) - .5) * 9)) < 1.1 && tx > 24 && tx < 60);
   for (let ty = 0; ty < WORLD; ty++) for (let tx = 0; tx < WORLD; tx++) {
-    const p = G.plots[Math.floor(ty / PLOT) * GRID + Math.floor(tx / PLOT)], lx = tx % PLOT, ly = ty % PLOT;
-    const th = p.biome === 'mire' ? .64 : p.biome === 'dunes' ? .8 : .72;
-    let w = vnoise(tx / 4.5, ty / 4.5, G.seed) > th;
-    if (p.ring === 0 || (p.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10)) w = false;
-    m.tiles[ty * WORLD + tx] = w ? T_WATER : T_LAND;
+    const base = G.plots[Math.floor(ty / PLOT) * GRID + Math.floor(tx / PLOT)], lx = tx % PLOT, ly = ty % PLOT, safe = prot(base, lx, ly);
+    let p = base;
+    if (!safe) { const wx = clamp(tx + (vnoise(tx / 10, ty / 10, S + 11) - .5) * 5.4 + (vnoise(tx / 3.7, ty / 3.7, S + 13) - .5) * 2.6, 0, WORLD - 1), wy = clamp(ty + (vnoise(tx / 10, ty / 10, S + 12) - .5) * 5.4 + (vnoise(tx / 3.7, ty / 3.7, S + 14) - .5) * 2.6, 0, WORLD - 1); p = G.plots[Math.floor(wy / PLOT) * GRID + Math.floor(wx / PLOT)]; }
+    G.pidx[ty * WORLD + tx] = p.i;
+    const th = p.biome === 'mire' ? .64 : p.biome === 'dunes' ? .8 : .74;
+    let t = T_LAND;
+    if (!safe && p.ring > 0 && (vnoise(tx / 4.5, ty / 4.5, S) > th || river(tx, ty))) t = p.biome === 'frost' ? T_ICE : p.biome === 'mire' && hash2(tx, ty, 9) < .3 ? T_PAD : T_WATER;
+    else if (!safe && (p.biome === 'meadow' || p.biome === 'pine') && vnoise(tx / 3.5, ty / 3.5, S + 30) > .64) t = T_GRASS;
+    m.tiles[ty * WORLD + tx] = t;
   }
+  for (const p of G.plots) { p.cx = p.px * PLOT + 6; p.cy = p.py * PLOT + 6; p.rad = 9; p.sx = p.sy = p.cnt = 0; }
+  for (let i = 0; i < G.pidx.length; i++) { const p = G.plots[G.pidx[i]]; p.sx += i % WORLD + .5; p.sy += Math.floor(i / WORLD) + .5; p.cnt++; }
+  for (const p of G.plots) if (p.cnt) { p.cx = p.sx / p.cnt; p.cy = p.sy / p.cnt; p.rad = 1; }
+  for (let i = 0; i < G.pidx.length; i++) { const p = G.plots[G.pidx[i]]; p.rad = Math.max(p.rad, Math.hypot(i % WORLD + .5 - p.cx, Math.floor(i / WORLD) + .5 - p.cy)); }
   G.over = m; G.map = m;
 }
 function spawnNode(plot) {
@@ -65,7 +79,7 @@ function spawnNode(plot) {
   const ptx = Math.floor(G.p.x / TS), pty = Math.floor(G.p.y / TS);
   for (let i = 0; i < 8; i++) {
     const lx = rint(0, PLOT - 1), ly = rint(0, PLOT - 1), tx = plot.px * PLOT + lx, ty = plot.py * PLOT + ly, idx = ty * WORLD + tx;
-    if (m.tiles[idx] !== T_LAND || m.occ[idx] || m.path[idx]) continue;
+    if (m.tiles[idx] !== T_LAND || m.occ[idx] || m.path[idx] || plotAt(tx, ty) !== plot) continue;
     if (plot.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) continue;
     if (plot.ring === 0 && Math.abs(lx - 6) <= 1 && Math.abs(ly - 6) <= 2) continue;
     if (G.map === m && Math.abs(tx - ptx) <= 1 && Math.abs(ty - pty) <= 1) continue;
@@ -82,7 +96,7 @@ function canKindle(p) {
 }
 function kindle(plot, loading) {
   plot.owned = true;
-  if (!loading) G.stats.plots = st('plots') + 1;
+  if (!loading) { G.stats.plots = st('plots') + 1; plot.rev = 0; }
   for (let i = 0; i < (plot.ring === 0 ? 4 : 9); i++) spawnNode(plot);
   spawnFeature(plot);
 }
@@ -96,6 +110,7 @@ function spawnFeature(plot) {
   const f = plot.feat; if (!f) return;
   const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT; f.ents = [];
   const P = (e, lx, ly) => { const en = put(m, e, ox + lx, oy + ly); en.plot = plot.i; f.ents.push(en); return en; };
+  if (f.k === 'wonder') { const w = P({ t: 'wonder', id: f.id }, 6, 6); for (const dx of [-1, 1]) m.occ[(oy + 6) * WORLD + ox + 6 + dx] = w; (G.wond = G.wond || {})[f.id] = w; return; }
   if (f.k === 'dungeon') P({ t: 'portal', tier: f.tier }, 6, 6);
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
@@ -174,8 +189,9 @@ function newGame(seed, d) {
     Object.assign(G.p, d.p);
     d.plots.forEach((f, i) => { G.plots[i].solved = !!(f & 2); G.plots[i].looted = !!(f & 4); });
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
-    for (const i of d.paths || []) G.over.path[i] = 1;
-    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0 }); }
+    for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
+    for (const i of d.paths || []) if (G.over.tiles[i] === T_LAND || G.over.tiles[i] === T_GRASS) { G.over.path[i] = 1; G.over.tiles[i] = T_LAND; }
+    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0 }); }
     G.over.ents = G.over.ents.filter(e => !e.dead);
   } else {
     addBuild('hearth', 42, 42);
@@ -186,10 +202,10 @@ function newGame(seed, d) {
 function save() {
   if (!G) return;
   const m = G.over, paths = []; for (let i = 0; i < m.path.length; i++) if (m.path[i]) paths.push(i);
-  const pos = G.ret || { x: G.p.x, y: G.p.y }, p = G.p;
+  const pos = G.ret || { x: G.p.x, y: G.p.y }, p = G.p, bridges = []; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_BRIDGE) bridges.push(i);
   const d = {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
-    plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths,
+    plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p })),
     p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics }
   };

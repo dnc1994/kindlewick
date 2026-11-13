@@ -116,6 +116,7 @@ const FEATS = [
   ['fish1', 'Angler', 'Land 10 catches', () => [st('fish'), 10], 80], ['fish2', 'Master Angler', 'Land 60 catches', () => [st('fish'), 60], 400, 1],
   ['build', 'Homemaker', 'Have 12 buildings standing', () => [G.builds.length - 1, 12], 150], ['shrine', 'Shrine Keeper', 'Awaken 4 shrines', () => [st('puzzles'), 4], 400, 1],
   ['rich1', 'Glowing', 'Earn 1,000 Glow', () => [st('earned'), 1000], 100], ['rich2', 'Radiant', 'Earn 20,000 Glow', () => [st('earned'), 20000], 1000, 1],
+  ['won1', 'Waker', 'Awaken a wonder', () => [st('wonders'), 1], 300, 1], ['won5', 'The World Remembers', 'Awaken all 5 wonders', () => [st('wonders'), 5], 3000, 1], ['bridge', 'Bridge Builder', 'Build 8 bridges', () => [st('b_bridge'), 8], 100],
   ['disc1', 'Curious', 'Discover 12 kinds of item', () => [st('disc'), 12], 80], ['disc2', 'Collector', 'Discover 28 kinds of item', () => [st('disc'), 28], 600, 1]
 ];
 function checkFeats() {

@@ -37,7 +37,7 @@ window.addEventListener('load', () => {
   window.addEventListener('pointerup', () => { INP.down = false; if (G) G.dragPlace = false; });
   window.addEventListener('pointermove', e => {
     mouseAt(e);
-    if (G && G.placing === 'path' && G.dragPlace) { const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS); if (canPlace('path', tx, ty) && !G.over.path[ty * WORLD + tx]) place('path', tx, ty); }
+    if (G && (G.placing === 'path' || G.placing === 'bridge') && G.dragPlace) { const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), i = ty * WORLD + tx; if (canPlace(G.placing, tx, ty) && !G.over.path[i] && G.over.tiles[i] !== T_BRIDGE) place(G.placing, tx, ty); }
   });
   C.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => {

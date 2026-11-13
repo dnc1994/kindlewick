@@ -11,6 +11,7 @@ function sprBase(e) { // sprite + whether it is "lit"
   switch (e.t) {
     case 'node': return SPR[e.k];
     case 'water': return null;
+    case 'wonder': return SPR.wonder[e.id][st('w_' + e.id) ? 1 : 0];
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
     case 'portal': return SPR.arch[e.tier];
@@ -66,7 +67,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -78,25 +79,50 @@ function render(dt) {
   else { X.fillStyle = '#0d0a14'; X.fillRect(0, 0, VW, VH); }
   const x0 = Math.floor(ox / TS), y0 = Math.floor(oy / TS), x1 = Math.floor((ox + VW) / TS), y1 = Math.floor((oy + VH) / TS), wf = Math.floor(t * 1.6);
   const own = (tx, ty) => { const q = plotAt(tx, ty); return q && q.owned; };
+  const MW = m.w, wetT = v => v === T_WATER || (v >= T_ICE && v <= T_BRIDGE), wet = (x, y) => x >= 0 && y >= 0 && x < MW && y < m.h && wetT(m.tiles[y * MW + x]);
+  const corner = (x, y, dx, dy) => { X.fillRect(dx > 0 ? x : x - 3, y, 4, 1); X.fillRect(dx > 0 ? x : x - 1, y + dy, 2, 1); X.fillRect(x, y + 2 * dy, 1, 2); if (dy < 0) X.fillRect(x, y - 3, 1, 1); };
+  const lava = [];
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
     const sx = tx * TS - ox, sy = ty * TS - oy, tile = m.tiles[ty * m.w + tx];
     if (over) {
       const pl = plotAt(tx, ty); if (!pl.owned) continue;
-      const h = hash2(tx, ty, 3);
-      if (tile === T_WATER) { X.drawImage(WT[pl.biome][(wf + (h > .5 ? 1 : 0)) % 2], sx, sy); if (ty > 0 && m.tiles[(ty - 1) * m.w + tx] !== T_WATER) { X.fillStyle = 'rgba(20,14,35,.3)'; X.fillRect(sx, sy, 16, 3); } }
-      else { X.drawImage(GT[pl.biome][h < .12 ? 3 : Math.floor(h * 30) % 3], sx, sy); if (m.path[ty * m.w + tx]) X.drawImage(SPR.path, sx, sy); }
-      const lx = tx % PLOT, ly = ty % PLOT;
-      if (ly === 0 && !own(tx, ty - 1)) X.drawImage(SPR.fringe[0], sx, sy);
-      if (ly === PLOT - 1 && !own(tx, ty + 1)) X.drawImage(SPR.fringe[2], sx, sy);
-      if (lx === 0 && !own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
-      if (lx === PLOT - 1 && !own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
+      let front = false;
+      if (pl.rev !== undefined) { const d = revD(pl, tx, ty); if (d > pl.rev * 1.1) continue; front = d > pl.rev * 1.1 - .14; }
+      const h = hash2(tx, ty, 3), B = BIOMES[pl.biome];
+      if (wetT(tile)) {
+        const walk = tile === T_WATER && walkWater(pl);
+        if (tile === T_ICE) X.drawImage(GT.ice[h > .5 ? 1 : 0], sx, sy);
+        else if (walk && pl.biome === 'ember') X.drawImage(GT.crust, sx, sy);
+        else { X.drawImage(WT[pl.biome][(wf + (h > .5 ? 1 : 0)) % 2], sx, sy); if (pl.biome === 'ember' && h > .55) lava.push(tx, ty); }
+        const n = !wet(tx, ty - 1), s = !wet(tx, ty + 1), w = !wet(tx - 1, ty), e = !wet(tx + 1, ty), top = n ? 3 : 0;
+        if (n) { X.fillStyle = 'rgba(20,14,35,.3)'; X.fillRect(sx, sy, 16, 3); }
+        X.fillStyle = pl.biome === 'ember' ? 'rgba(255,233,166,.5)' : 'rgba(255,255,255,.4)';
+        if (s) X.fillRect(sx, sy + 15, 16, 1); if (w) X.fillRect(sx, sy + top, 1, 16 - top); if (e) X.fillRect(sx + 15, sy + top, 1, 16 - top);
+        X.fillStyle = B.base;
+        if (n && w) corner(sx, sy, 1, 1); if (n && e) corner(sx + 15, sy, -1, 1); if (s && w) corner(sx, sy + 15, 1, -1); if (s && e) corner(sx + 15, sy + 15, -1, -1);
+        if (tile === T_PAD || (walk && pl.biome === 'mire')) X.drawImage(SPR.pad[h > .75 ? 1 : 0], sx + 1 + (Math.floor(h * 40) % 3), sy + 3 + Math.round(Math.sin(t * 1.5 + tx) * .6));
+        else if (tile === T_BRIDGE) X.drawImage(SPR.bridge, sx, sy);
+      } else {
+        X.drawImage(GT[pl.biome][h < .12 ? 3 : Math.floor(h * 30) % 3], sx, sy);
+        if (tile === T_GRASS) X.drawImage(SPR.tgrass[Math.floor(t * 1.4 + tx * .7 + ty * .4) & 1], sx, sy);
+        if (m.path[ty * m.w + tx]) X.drawImage(SPR.path, sx, sy);
+        const a = plotAt(tx - 1, ty), b = plotAt(tx, ty - 1);
+        if (a && a.owned && a.biome !== pl.biome && !wet(tx - 1, ty)) { X.fillStyle = BIOMES[a.biome].base; for (let j = 0; j < 16; j += 2) X.fillRect(sx, sy + j, [5, 1, 3, 2][(j / 2 + ty) & 3], 2); }
+        if (b && b.owned && b.biome !== pl.biome && !wet(tx, ty - 1)) { X.fillStyle = BIOMES[b.biome].base; for (let i = 0; i < 16; i += 2) X.fillRect(sx + i, sy, 2, [5, 1, 3, 2][(i / 2 + tx) & 3]); }
+      }
+      if (!own(tx, ty - 1)) X.drawImage(SPR.fringe[0], sx, sy);
+      if (!own(tx, ty + 1)) X.drawImage(SPR.fringe[2], sx, sy);
+      if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
+      if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
+      if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
     } else if (tile === T_FLOOR) X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy);
     else if (tile === T_WALL) X.drawImage(GT.dwall, sx, sy);
   }
+  if (over) drawMapUnder(ox, oy, t);
   // entities, y-sorted
   const list = [p];
-  for (const e of m.ents) if (e.x > ox - 24 && e.x < ox + VW + 24 && e.y > oy - 8 && e.y < oy + VH + 40) list.push(e);
+  for (const e of m.ents) { if (!(e.x > ox - 44 && e.x < ox + VW + 44 && e.y > oy - 8 && e.y < oy + VH + 90)) continue; if (over && e.tx !== undefined && hiddenByReveal(e, t)) continue; list.push(e); }
   list.sort((a, b) => a.y - b.y);
   for (const e of list) drawEnt(e, ox, oy, t);
   if (over) for (const b of G.builds) for (const w of b.wisps) {
@@ -104,6 +130,7 @@ function render(dt) {
     X.fillStyle = '#4fb3bf'; X.fillRect(wx - 2, wy - 1, 5, 3); X.fillRect(wx - 1, wy - 2, 3, 5); X.fillStyle = '#9be3e8'; X.fillRect(wx - 1, wy - 1, 3, 3); X.fillStyle = '#fff'; X.fillRect(wx, wy, 1, 1);
     if (Math.random() < .2) G.fx.push({ x: w.x, y: w.y, vx: rnd(-5, 5), vy: rnd(2, 8), life: .5, col: '#9be3e8', g: 0, sz: 1 });
   }
+  drawMapOver(ox, oy, t);
   // target brackets
   const tg = p.target;
   if (tg && !tg.dead && !G.placing) {
@@ -124,27 +151,30 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0));
+    for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
       else if (e.t === 'node') { const r = NODES[e.k].light; if (r) L(e.x, e.y - 6, r); }
       else if (e.t === 'pillar') { if (e.lit && e.kind !== 'pip') L(e.x, e.y - 8, e.kind === 'torch' ? 48 : 40); }
       else if (e.t === 'portal') L(e.x, e.y - 6, 32); else if (e.t === 'proj') L(e.x, e.y, 16); else if (e.t === 'drop' && e.item === 'glow') L(e.x, e.y - 4, 16);
       else if (e.t === 'mob' && e.boss) L(e.x, e.y - 8, 40);
+      else if (e.t === 'wonder' && st('w_' + e.id)) L(e.x, e.y - 30, 120);
     }
     X.drawImage(LC, 0, 0);
   }
   if (blazing()) { X.fillStyle = 'rgba(229,139,58,.07)'; X.fillRect(0, 0, VW, VH); }
+  drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
       if (pl.owned || !canKindle(pl)) continue;
-      const px = (pl.px * PLOT + 6) * TS - ox, py = (pl.py * PLOT + 6) * TS - oy; if (px < -100 || py < -100 || px > VW + 100 || py > VH + 100) continue;
+      const px = Math.round(pl.cx * TS - ox), py = Math.round(pl.cy * TS - oy); if (px < -100 || py < -100 || px > VW + 100 || py > VH + 100) continue;
       const hov = G.hoverPlot === pl, bob = Math.round(Math.sin(t * 2 + pl.i) * 2);
-      if (hov) { X.strokeStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; X.setLineDash([4, 3]); X.lineDashOffset = -t * 8; X.strokeRect(pl.px * PLOT * TS - ox + 1.5, pl.py * PLOT * TS - oy + 1.5, PLOT * TS - 3, PLOT * TS - 3); X.setLineDash([]); ptext(X, G.armPlot === pl && t - G.armT < 4 ? 'CLICK AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
+      if (hov) { X.fillStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (plotAt(tx, ty) !== pl) continue; const sx = tx * TS - ox, sy = ty * TS - oy; if (plotAt(tx, ty - 1) !== pl) X.fillRect(sx, sy, 16, 1); if (plotAt(tx, ty + 1) !== pl) X.fillRect(sx, sy + 15, 16, 1); if (plotAt(tx - 1, ty) !== pl) X.fillRect(sx, sy, 1, 16); if (plotAt(tx + 1, ty) !== pl) X.fillRect(sx + 15, sy, 1, 16); } ptext(X, G.armPlot === pl && t - G.armT < 4 ? 'CLICK AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
       X.drawImage(ICON.glow, px - 4 - (('' + cost).length * 2 + 3), py - 6 + bob); ptext(X, cost, px + 5, py - 4 + bob, G.glow >= cost ? '#f2c14e' : '#e0584e');
       if (pl.feat) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
       X.fillStyle = '#b58ad6'; X.fillRect(px - 10, py + 6 + bob, 20, 1); ptext(X, BIOMES[pl.biome].name, px, py + 10 + bob, '#b58ad6');
@@ -157,7 +187,7 @@ function drawMini() {
   if (G.map.kind !== 'over') { c.fillStyle = '#6f4a9c'; c.fillRect(20, 20, 16, 16); c.fillStyle = '#1a1423'; c.fillRect(24, 26, 8, 10); return; }
   for (const pl of G.plots) {
     const x = pl.px * 8, y = pl.py * 8;
-    if (pl.owned) { c.fillStyle = BIOMES[pl.biome].map; c.fillRect(x, y, 8, 8); const f = pl.feat; if (f) { c.fillStyle = f.k === 'dungeon' ? '#6f4a9c' : f.k === 'shrine' ? (pl.solved ? '#4fb3bf' : '#fff') : (pl.looted ? '#8a5a3c' : '#f2c14e'); c.fillRect(x + 3, y + 3, 2, 2); } }
+    if (pl.owned) { c.fillStyle = BIOMES[pl.biome].map; c.fillRect(x, y, 8, 8); const f = pl.feat; if (f) { c.fillStyle = f.k === 'wonder' ? (st('w_' + f.id) ? '#f2c14e' : '#e79ac0') : f.k === 'dungeon' ? '#6f4a9c' : f.k === 'shrine' ? (pl.solved ? '#4fb3bf' : '#fff') : (pl.looted ? '#8a5a3c' : '#f2c14e'); c.fillRect(x + 3, y + 3, 2, 2); } }
     else if (canKindle(pl)) { c.fillStyle = '#3a2d55'; c.fillRect(x + 1, y + 1, 6, 6); if (pl.feat) { c.fillStyle = '#9be3e8'; c.fillRect(x + 3, y + 3, 2, 2); } }
   }
   if (Math.floor(G.time * 3) % 2) { c.fillStyle = '#fff'; c.fillRect(Math.floor(G.p.x / TS / PLOT * 8) - 1, Math.floor(G.p.y / TS / PLOT * 8) - 1, 2, 2); }

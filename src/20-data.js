@@ -33,6 +33,7 @@ const BUILD = {
   market: { n: 'Market Stall', d: 'Bundle goods into crates and trade them for Glow at a premium.', cost: { plank: 10, rope: 4 }, kind: 'craft', recipes: ['s_plank', 's_brick', 's_jam', 's_bar', 's_cloth', 's_gold', 's_glow'] },
   wispnest: { n: 'Wisp Nest', d: 'A wisp moves in and gathers everything within 6 tiles, forever.', cost: { plank: 6, glass: 2, essence: 4 }, kind: 'wisp', req: 'wisp', light: 48 },
   delver: { n: 'Delver', d: 'Digs on its own. Yields depend on the land beneath it.', cost: { brick: 8, gear: 2, plank: 4 }, kind: 'delver', req: 'delve' },
+  bridge: { n: 'Bridge', d: 'Place on water or lava to cross it. Place again to remove.', cost: { plank: 2 }, kind: 'bridge' },
   path: { n: 'Stone Path', d: 'Walk 25% faster. Nothing grows on it.', cost: { stone: 1 }, kind: 'path' }
 };
 const GEAR = {
@@ -115,5 +116,6 @@ const QUESTS = [
   { t: 'A lit land', d: 'Own 12 plots.', c: () => [st('plots'), 12], r: 200 },
   { t: 'The burning throne', d: 'Clear the Cinder Vault.', c: () => [st('d2'), 1], r: 400 },
   { t: 'Daybreak', d: 'Find the Gloom Heart in the far lands and put it out.', c: () => [st('d3'), 1], r: 1500 },
+  { t: 'Sleeping giants', d: 'Shapes loom in the Gloom of the far lands. Find a wonder and awaken it.', c: () => [st('wonders'), 1], r: 400 },
   { t: 'The long light', d: 'Kindle every plot. No rush.', c: () => [st('plots'), 49], r: 5000 }
 ];
