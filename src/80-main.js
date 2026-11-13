@@ -21,14 +21,14 @@ window.addEventListener('load', () => {
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
     if (!G) return; AU.init();
-    if (!e.repeat) { if (k === ' ' || k === 'e') INP.pressed = true; hotkey(k); }
+    if (!e.repeat) { if (k === ' ' || k === 'e') INP.pressed = true; if (k === 'shift') INP.dash = true; hotkey(k); }
     INP.k[k] = true;
   });
   window.addEventListener('keyup', e => { INP.k[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { INP.k = {}; INP.down = false; });
   C.addEventListener('pointerdown', e => {
     if (!G) return; AU.init(); mouseAt(e);
-    if (e.button === 2) { G.placing = null; return; }
+    if (e.button === 2) { if (G.placing) G.placing = null; else INP.dash = true; return; }
     if (UI.kind) { UI.close(); return; }
     if (G.placing) { place(G.placing, Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)); G.dragPlace = true; return; }
     if (G.hoverPlot) { const h = G.hoverPlot; if (G.glow < plotCost() || (G.armPlot === h && G.time - G.armT < 4)) { buyPlot(h); G.armPlot = null; } else { G.armPlot = h; G.armT = G.time; sfx('tick'); } return; }
@@ -61,7 +61,8 @@ window.addEventListener('load', () => {
       const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
-      update(dt); render(dt); uiFrame(dt);
+      if (G.freeze > 0) G.freeze -= dt; else update(dt);
+      render(dt); uiFrame(dt);
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }
     requestAnimationFrame(frame);

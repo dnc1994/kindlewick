@@ -10,6 +10,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 function sprBase(e) { // sprite + whether it is "lit"
   switch (e.t) {
     case 'node': return SPR[e.k];
+    case 'water': return null;
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
     case 'portal': return SPR.arch[e.tier];
@@ -19,9 +20,9 @@ function sprBase(e) { // sprite + whether it is "lit"
 function drawEnt(e, ox, oy, t) {
   const sx = Math.round(e.x - ox), sy = Math.round(e.y - oy);
   if (e.t === 'mob') {
-    const d = MOBS[e.k]; let s = SPR[e.k]; if (e.face > 0 && e.k === 'thornback') s = flip(s);
+    const d = MOBS[e.k]; let s = SPR[e.k]; if (e.face > 0 && e.k === 'thornback') s = flip(s); if (e.elite) s = big(s);
     let z = d.fly ? 7 + Math.sin(e.tm * 5) * 2 : e.hv > 0 ? Math.sin((1 - e.hv / .4) * Math.PI) * 7 : 0;
-    const sh = SPR.shadow[d.sh]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2);
+    const sh = SPR.shadow[e.elite ? 3 : d.sh]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2);
     const b = Math.round(Math.sin(e.tm * 7) * (e.boss ? 1.5 : 1)), w = s.width, h = s.height;
     X.drawImage(e.hit > 0 ? flash(s) : s, sx - (w >> 1), Math.round(sy + 1 - h - z) - (b > 0 ? b : 0), w, h + (b > 0 ? b : 0));
     return;
@@ -36,9 +37,10 @@ function drawEnt(e, ox, oy, t) {
     X.drawImage(SPR.shadow[1], sx - 6, sy - 2);
     let s = SPR.wick[p.walk ? [1, 0, 2, 0][Math.floor(p.walk) % 4] : 0]; if (p.face < 0) s = flip(s);
     const bob = p.walk ? 0 : Math.round(Math.sin(t * 3) * .6);
-    X.drawImage(s, sx - 6, sy + 2 - 13 + bob); drawFlame(X, sx, sy - 11 + bob, 1, t);
+    X.drawImage(s, sx - 6, sy + 2 - 13 + bob); drawFlame(X, sx, sy - 11 + bob, blazing() ? 2 : 1, t);
     if (p.swing > 0) {
-      const pr = 1 - p.swing / .2;
+      const pr = 1 - p.swing / .2, ta = p.sa - 1.1 + pr * 2.2;
+      X.save(); X.translate(sx, sy - 6); X.rotate(ta + Math.PI / 4); X.drawImage(ICON[p.tool || 'pick'], 3, -11); X.restore();
       for (let i = 0; i < 6; i++) { const a = p.sa - 1 + pr * 2 - i * .2; X.fillStyle = i < 2 ? '#fff' : i < 4 ? '#f4ecd8' : '#cfc6b8'; const s2 = i < 3 ? 2 : 1; X.fillRect(Math.round(sx + Math.cos(a) * 12), Math.round(sy - 6 + Math.sin(a) * 11), s2, s2); }
     }
     return;
@@ -47,7 +49,10 @@ function drawEnt(e, ox, oy, t) {
   const w = s.width, h = s.height, hitA = t - (e.hitT || -9), dx = hitA < .12 ? (Math.floor(t * 40) % 2 ? 1 : -1) : 0;
   if (e.t === 'node' || e.t === 'chest') { const sh = SPR.shadow[w > 14 ? 2 : 1]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2); }
   const lit = e.t === 'pillar' && e.kind === 'chime' && e.lit > 0;
-  X.drawImage(hitA < .05 || lit ? flash(s) : s, sx - (w >> 1) + dx, sy + 2 - h);
+  const im = hitA < .05 || lit ? flash(s) : e.gild ? gild(s) : s;
+  if (e.t === 'node' && hitA < .14) { const q = 1 - hitA / .14, ww = Math.round(w * (1 + .24 * q)), hh = Math.round(h * (1 - .2 * q)); X.drawImage(im, sx - (ww >> 1), sy + 2 - hh, ww, hh); }
+  else X.drawImage(im, sx - (w >> 1) + (e.t === 'node' ? 0 : dx), sy + 2 - h);
+  if (e.gild && Math.random() < .12) G.fx.push({ x: e.x + rnd(-7, 7), y: e.y - rnd(0, h), vx: 0, vy: -6, life: .5, col: pick(['#ffffff', '#ffe9a6', '#f2c14e']), g: 0, sz: 1 });
   if (e.t === 'build') {
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
@@ -61,7 +66,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -111,6 +116,7 @@ function render(dt) {
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
     X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15);
   }
+  drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }
   // lighting
   const dk = darkness();
@@ -118,7 +124,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0));
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
       else if (e.t === 'node') { const r = NODES[e.k].light; if (r) L(e.x, e.y - 6, r); }
@@ -128,9 +134,10 @@ function render(dt) {
     }
     X.drawImage(LC, 0, 0);
   }
+  if (blazing()) { X.fillStyle = 'rgba(229,139,58,.07)'; X.fillRect(0, 0, VW, VH); }
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : LABEL[tg.t], tg.x - ox, tg.y - oy - (sprBase(tg).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {

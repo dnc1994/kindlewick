@@ -79,6 +79,12 @@ const BOSS = ['......k..k..k.......', '.....kyk.kyk.kyk....', '.....kyykkykkyyk.
 SPR.boss1 = mk(BOSS, { P: 'G', V: 'd', y: 'm' });
 SPR.boss2 = mk(BOSS, { P: 'r', V: 'R', y: 'f' });
 SPR.boss3 = mk(BOSS);
+SPR.star = mk(['.....kk.....', '....kffk....', '....kfyk....', 'kkkkkfykkkkk', 'kffffwyyyyok', '.kkyywyyyok.', '..kyyyyyok..', '..kyyyoyyk..', '.kyyokkoyok.', '.kyokk.kkok.', '.kkk....kkk.']);
+SPR.dig = mk(['....kkkkkk....', '..kknnnnnnkk..', '.knnrnnnnrnnk.', 'knnnnrnnrnnnNk', 'knnnnnrrnnnNNk', 'knnnnrnnrnNNNk', '.kkkkkkkkkkkk.']);
+const _gd = new WeakMap(), _bg = new WeakMap();
+function gild(c) { let f = _gd.get(c); if (f) return f; f = cv(c.width, c.height); const x = f.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(242,193,78,.6)'; x.fillRect(0, 0, c.width, c.height); _gd.set(c, f); return f; }
+function big(c) { let f = _bg.get(c); if (f) return f; f = cv(c.width * 2, c.height * 2); const x = f.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, c.width * 2, c.height * 2); _bg.set(c, f); return f; }
+SPR.glint = gild(SPR.tuftle);
 // ---------- world objects ----------
 SPR.brazier = mk(['kkkkkkkkkkkk', 'kSseeeeeesSk', '.kSSSSSSSSk.', '..kkSSSSkk..', '....kSSk....', '....kSSk....', '...kkSSkk...', '..kSSSSSSk..', '..kkkkkkkk..']);
 const CHIME = ['...kkkkkk...', '..kWWsssSk..', '.kWsssssSSk.', '.kWskkkksSk.', '.kskzzzzkSk.', '.kskzZzzkSk.', '.kskzzzzkSk.', '.ksskkkksSk.', '.kssssssSSk.', '.kssssssSSk.', '.kSssssSSSk.', 'kkSSSSSSSSkk', 'kkkkkkkkkkkk'];
@@ -127,6 +133,7 @@ const ICON = {
   boots: mk('.kkk..../.knk..../.knk..../.knkk.../.knnnkk./.knnnnnk/.kkkkkkk'),
   relic: mk('..kkkk../.kyyyyk./kyykkyyk/kykppkyk/kykppkyk/kyykkyyk/.kyyyyk./..kkkk..')
 };
+ICON.fish = mk('......../..kk...k/.kbbk.kk/kbwbbkbk/kbbbbkbk/.kbbk.kk/..kk...k'); ICON.sunfish = mk('......../..kk...k/.kyyk.kk/kywyykok/kyyyykok/.kyyk.kk/..kk...k'); ICON.roast = mk('..w...w./..kk...k/.knnk.kk/kntnnknk/knnnnknk/.knnk.kk/..kk...k');
 const iconURL = id => urlOf(ICON[id] || ICON.stone);
 const img = (id, cls = '') => `<img class="ic ${cls}" src="${iconURL(id)}">`;
 

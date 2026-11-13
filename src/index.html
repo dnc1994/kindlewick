@@ -21,6 +21,7 @@ img.ic.b{width:48px;height:48px;object-fit:contain}
 #lvn{background:var(--gold);color:var(--ink);padding:0 6px;font-weight:700}
 #xpb{width:150px;height:10px;background:var(--ink);border:2px solid var(--line)}
 #xpf{height:100%;background:var(--cyan);width:0}
+#blz{width:196px;height:8px;background:var(--ink);border:2px solid var(--line);margin-top:4px}#blzf{display:block;height:100%;width:0;background:linear-gradient(90deg,#d0483f,#e58b3a,#f2c14e)}#blz.hot{border-color:var(--gold);animation:hot .2s infinite alternate}@keyframes hot{to{box-shadow:0 0 0 2px #e58b3a}}
 #glow{margin-top:4px;font-size:24px;color:var(--gold);text-shadow:2px 2px 0 var(--ink)}
 #sp{color:var(--cyan);text-shadow:2px 2px 0 var(--ink);margin-top:2px}
 #right{position:fixed;right:10px;top:10px;text-align:right;pointer-events:none;background:#1a1423b0;padding:6px;border:2px solid #1a1423}
@@ -72,7 +73,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="glow"></div><div id="sp"></div></div>
+<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="sp"></div></div>
 <div id="right"><canvas id="mini" width="56" height="56"></canvas><div id="clock"></div></div>
 <div id="toasts"></div>
 <div id="quest" class="box"></div>
@@ -94,7 +95,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <p>The Gloom swallowed the world. You are Wick, the last candle. Gather, build, and kindle the land back to light, at whatever pace you like.</p>
 <button id="tcont" style="display:none">Continue</button>
 <button id="tnew">New Game</button>
-<div class="keys"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
+<div class="keys"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>Shift</b> dash &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
 </div>
 <script>
 /*JS*/

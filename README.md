@@ -2,7 +2,8 @@
 
 Original cozy gather-craft-build game. No external assets: all art, sound and music are generated in code.
 
-- `src/` game source (plain JS, loaded in filename order). `20-data.js` holds all content and balance numbers.
+- Controls: WASD move, hold click/Space to act, Shift or right-click to dash, B build, I bag, K skills, H journal, T auto-forage.
+- `src/` game source (plain JS, loaded in filename order). `20-data.js` holds all content and balance numbers; `45-fun.js` holds Blaze, dash, events, fishing and feats.
 - `node build.mjs` writes the single-file build to `dist/index.html`. Open it in any browser.
 - `node test/shot.mjs test/t2.mjs` runs the headless systems playtest (needs Playwright + Chrome).
 

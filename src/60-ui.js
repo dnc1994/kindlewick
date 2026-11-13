@@ -59,7 +59,7 @@ const UI = {
     } else if (k === 'help') {
       title = 'Journal';
       h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join('');
-      h += `<hr><div class="keys"><b>WASD / arrows</b> move<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`;
+      h += featsHTML() + `<hr><div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits)<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`;
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
       h += `<p>Your land kept working for ${m >= 60 ? (m / 60).toFixed(1) + ' hours' : m + ' minutes'}:</p><div class="grid">` + Object.keys(a.got).map(i => `<div class="slot" data-tip="${i === 'glow' ? 'Glow' : ITEMS[i].n}">${img(i)}<span>+${fmt(a.got[i])}</span></div>`).join('') + `</div><p style="text-align:right"><button data-act="close">Lovely</button></p>`;
@@ -120,6 +120,7 @@ function initUI() {
   });
 }
 function uiFrame(dt) {
+  const bz = $('blzf'); bz.style.width = clamp(G.blaze || 0, 0, 100) + '%'; $('blz').className = blazing() ? 'hot' : '';
   UI.hudT -= dt;
   if (UI.dirty || UI.hudT <= 0) { UI.hud(); if (UI.dirty && UI.kind) { const s = $('pbody').scrollTop; UI.render(); $('pbody').scrollTop = s; } UI.dirty = false; UI.hudT = .3; }
   if (UI.kind === 'building') {

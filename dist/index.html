@@ -21,6 +21,7 @@ img.ic.b{width:48px;height:48px;object-fit:contain}
 #lvn{background:var(--gold);color:var(--ink);padding:0 6px;font-weight:700}
 #xpb{width:150px;height:10px;background:var(--ink);border:2px solid var(--line)}
 #xpf{height:100%;background:var(--cyan);width:0}
+#blz{width:196px;height:8px;background:var(--ink);border:2px solid var(--line);margin-top:4px}#blzf{display:block;height:100%;width:0;background:linear-gradient(90deg,#d0483f,#e58b3a,#f2c14e)}#blz.hot{border-color:var(--gold);animation:hot .2s infinite alternate}@keyframes hot{to{box-shadow:0 0 0 2px #e58b3a}}
 #glow{margin-top:4px;font-size:24px;color:var(--gold);text-shadow:2px 2px 0 var(--ink)}
 #sp{color:var(--cyan);text-shadow:2px 2px 0 var(--ink);margin-top:2px}
 #right{position:fixed;right:10px;top:10px;text-align:right;pointer-events:none;background:#1a1423b0;padding:6px;border:2px solid #1a1423}
@@ -72,7 +73,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="glow"></div><div id="sp"></div></div>
+<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="sp"></div></div>
 <div id="right"><canvas id="mini" width="56" height="56"></canvas><div id="clock"></div></div>
 <div id="toasts"></div>
 <div id="quest" class="box"></div>
@@ -94,7 +95,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <p>The Gloom swallowed the world. You are Wick, the last candle. Gather, build, and kindle the land back to light, at whatever pace you like.</p>
 <button id="tcont" style="display:none">Continue</button>
 <button id="tnew">New Game</button>
-<div class="keys"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
+<div class="keys"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>Shift</b> dash &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
 </div>
 <script>
 // ---- 00-util.js
@@ -217,6 +218,12 @@ const BOSS = ['......k..k..k.......', '.....kyk.kyk.kyk....', '.....kyykkykkyyk.
 SPR.boss1 = mk(BOSS, { P: 'G', V: 'd', y: 'm' });
 SPR.boss2 = mk(BOSS, { P: 'r', V: 'R', y: 'f' });
 SPR.boss3 = mk(BOSS);
+SPR.star = mk(['.....kk.....', '....kffk....', '....kfyk....', 'kkkkkfykkkkk', 'kffffwyyyyok', '.kkyywyyyok.', '..kyyyyyok..', '..kyyyoyyk..', '.kyyokkoyok.', '.kyokk.kkok.', '.kkk....kkk.']);
+SPR.dig = mk(['....kkkkkk....', '..kknnnnnnkk..', '.knnrnnnnrnnk.', 'knnnnrnnrnnnNk', 'knnnnnrrnnnNNk', 'knnnnrnnrnNNNk', '.kkkkkkkkkkkk.']);
+const _gd = new WeakMap(), _bg = new WeakMap();
+function gild(c) { let f = _gd.get(c); if (f) return f; f = cv(c.width, c.height); const x = f.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(242,193,78,.6)'; x.fillRect(0, 0, c.width, c.height); _gd.set(c, f); return f; }
+function big(c) { let f = _bg.get(c); if (f) return f; f = cv(c.width * 2, c.height * 2); const x = f.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, c.width * 2, c.height * 2); _bg.set(c, f); return f; }
+SPR.glint = gild(SPR.tuftle);
 // ---------- world objects ----------
 SPR.brazier = mk(['kkkkkkkkkkkk', 'kSseeeeeesSk', '.kSSSSSSSSk.', '..kkSSSSkk..', '....kSSk....', '....kSSk....', '...kkSSkk...', '..kSSSSSSk..', '..kkkkkkkk..']);
 const CHIME = ['...kkkkkk...', '..kWWsssSk..', '.kWsssssSSk.', '.kWskkkksSk.', '.kskzzzzkSk.', '.kskzZzzkSk.', '.kskzzzzkSk.', '.ksskkkksSk.', '.kssssssSSk.', '.kssssssSSk.', '.kSssssSSSk.', 'kkSSSSSSSSkk', 'kkkkkkkkkkkk'];
@@ -265,6 +272,7 @@ const ICON = {
   boots: mk('.kkk..../.knk..../.knk..../.knkk.../.knnnkk./.knnnnnk/.kkkkkkk'),
   relic: mk('..kkkk../.kyyyyk./kyykkyyk/kykppkyk/kykppkyk/kyykkyyk/.kyyyyk./..kkkk..')
 };
+ICON.fish = mk('......../..kk...k/.kbbk.kk/kbwbbkbk/kbbbbkbk/.kbbk.kk/..kk...k'); ICON.sunfish = mk('......../..kk...k/.kyyk.kk/kywyykok/kyyyykok/.kyyk.kk/..kk...k'); ICON.roast = mk('..w...w./..kk...k/.knnk.kk/kntnnknk/knnnnknk/.knnk.kk/..kk...k');
 const iconURL = id => urlOf(ICON[id] || ICON.stone);
 const img = (id, cls = '') => `<img class="ic ${cls}" src="${iconURL(id)}">`;
 
@@ -354,15 +362,17 @@ const ITEMS = {
   plank: { n: 'Plank', p: 4 }, rope: { n: 'Rope', p: 5 }, brick: { n: 'Brick', p: 4 }, ironbar: { n: 'Iron Bar', p: 16 }, goldbar: { n: 'Gold Bar', p: 30 },
   glass: { n: 'Glass', p: 10 }, gear: { n: 'Gear', p: 22 }, cloth: { n: 'Cloth', p: 14 }, lens: { n: 'Lens', p: 40 }, glowstone: { n: 'Glowstone', p: 120 },
   jam: { n: 'Berry Jam', p: 12, heal: 4 }, stew: { n: 'Glow Stew', p: 30, heal: 99 },
+  fish: { n: 'Pondfish', p: 6, heal: 2 }, sunfish: { n: 'Sunfish', p: 70 }, roast: { n: 'Roast Fish', p: 22, heal: 6 },
   essence: { n: 'Gloom Essence', p: 6 }, chitin: { n: 'Chitin', p: 9 }, silk: { n: 'Frost Silk', p: 12 }, cinder: { n: 'Cinder', p: 12 }, slime: { n: 'Bog Slime', p: 9 }
 };
 const ITEM_DESC = {
+  fish: 'Eat to restore 2 hearts, or roast it at the Hearth.', sunfish: 'A rare, shining catch. Sells very well.', roast: 'Eat to restore 6 hearts.',
   berry: 'Eat to restore 1 heart.', fruit: 'Eat to restore 2 hearts.', jam: 'Eat to restore 4 hearts.', stew: 'Eat to fully restore your flame.',
   essence: 'Left behind by Gloomlings. Wisps are drawn to it.', glowstone: 'Bottled daylight. Needed for the finest gear.'
 };
 // recipes: in -> out, t = seconds
 const RECIPES = {
-  charcoal: { in: { wood: 3 }, out: ['coal', 1], t: 5 }, jam: { in: { berry: 3 }, out: ['jam', 1], t: 6 }, stew: { in: { fruit: 2, glowcap: 1 }, out: ['stew', 1], t: 10 },
+  charcoal: { in: { wood: 3 }, out: ['coal', 1], t: 5 }, roast: { in: { fish: 2 }, out: ['roast', 1], t: 6 }, jam: { in: { berry: 3 }, out: ['jam', 1], t: 6 }, stew: { in: { fruit: 2, glowcap: 1 }, out: ['stew', 1], t: 10 },
   plank: { in: { wood: 2 }, out: ['plank', 1], t: 3 }, rope: { in: { fiber: 3 }, out: ['rope', 1], t: 3 }, gear: { in: { ironbar: 1 }, out: ['gear', 1], t: 5 },
   cloth: { in: { rope: 2 }, out: ['cloth', 1], t: 6 }, lens: { in: { glass: 2, crystal: 1 }, out: ['lens', 1], t: 8 },
   brick: { in: { stone: 2 }, out: ['brick', 1], t: 4 }, ironbar: { in: { ironore: 2, coal: 1 }, out: ['ironbar', 1], t: 6 }, goldbar: { in: { goldore: 2, coal: 1 }, out: ['goldbar', 1], t: 8 },
@@ -371,7 +381,7 @@ const RECIPES = {
   s_bar: { in: { ironbar: 5 }, out: ['glow', 130], t: 10 }, s_cloth: { in: { cloth: 5 }, out: ['glow', 115], t: 10 }, s_gold: { in: { goldbar: 5 }, out: ['glow', 250], t: 12 }, s_glow: { in: { glowstone: 1 }, out: ['glow', 200], t: 12 }
 };
 const BUILD = {
-  hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'stew'], light: 88, fixed: true },
+  hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'roast', 'stew'], light: 88, fixed: true },
   workbench: { n: 'Workbench', d: 'Shape raw materials. Upgrade your gear here.', cost: { wood: 10, stone: 4 }, kind: 'craft', recipes: ['plank', 'rope', 'gear', 'cloth', 'lens'], gear: true },
   kiln: { n: 'Kiln', d: 'Fires bricks, bars and glass.', cost: { stone: 15, wood: 5 }, kind: 'craft', recipes: ['brick', 'ironbar', 'goldbar', 'glass', 'glowstone'], light: 40 },
   garden: { n: 'Garden Bed', d: 'Grows food on its own. What grows depends on the land.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
@@ -398,7 +408,9 @@ const NODES = {
   obsidian: { n: 'Obsidian', hp: 18, tier: 3, xp: 12, drops: [['obsidian', 1, 2, 1]] }, crystal: { n: 'Frost Crystal', hp: 14, tier: 2, xp: 10, drops: [['crystal', 1, 2, 1]] },
   bush: { n: 'Berry Bush', hp: 2, xp: 1, drops: [['berry', 2, 3, 1], ['fiber', 1, 1, .3]] }, reeds: { n: 'Reeds', hp: 2, xp: 1, drops: [['fiber', 2, 3, 1]] },
   cactus: { n: 'Cactus', hp: 4, xp: 3, drops: [['fiber', 1, 2, 1], ['fruit', 1, 1, .7]] }, sandpile: { n: 'Sand', hp: 3, xp: 2, drops: [['sand', 2, 4, 1]] },
-  glowshroom: { n: 'Glowcap', hp: 3, xp: 3, drops: [['glowcap', 1, 2, 1]], light: 32 }
+  glowshroom: { n: 'Glowcap', hp: 3, xp: 3, drops: [['glowcap', 1, 2, 1]], light: 32 },
+  star: { n: 'Fallen Star', hp: 8, xp: 25, drops: [['glow', 30, 60, 1], ['crystal', 1, 2, .5], ['glowstone', 1, 1, .2]], light: 48 },
+  dig: { n: 'Buried Cache', hp: 3, xp: 8, drops: [['glow', 15, 40, 1], ['goldore', 1, 3, .4], ['ironbar', 1, 2, .35], ['crystal', 1, 1, .15], ['glowstone', 1, 1, .04]] }
 };
 const BIOME_NODES = {
   meadow: [['tree', 30], ['rock', 22], ['bush', 14], ['reeds', 14], ['coalrock', 8], ['ironrock', 6]],
@@ -421,6 +433,7 @@ const MOBS = {
   frostmoth: { n: 'Frost Moth', hp: 9, dmg: 1, spd: 34, ai: 'shoot', fly: 1, xp: 9, sh: 1, col: '#9be3e8', drops: [['silk', 1, 2, 1], ['glow', 4, 8, 1]] },
   cinderimp: { n: 'Cinder Imp', hp: 12, dmg: 2, spd: 40, ai: 'shoot', xp: 12, sh: 0, col: '#e58b3a', drops: [['cinder', 1, 2, 1], ['glow', 6, 10, 1]] },
   bogtoad: { n: 'Bog Toad', hp: 18, dmg: 2, spd: 60, ai: 'hop', xp: 11, sh: 2, drops: [['slime', 1, 2, 1], ['glow', 5, 9, 1]] },
+  glint: { n: 'Glint', hp: 8, dmg: 0, spd: 64, ai: 'flee', xp: 25, sh: 1, drops: [['glow', 40, 70, 1]] },
   tuftle: { n: 'Tuftle', hp: 4, dmg: 0, spd: 16, ai: 'wander', xp: 2, sh: 1, drops: [['fiber', 2, 3, 1]] },
   boss1: { n: 'The Rootmother', hp: 90, dmg: 2, spd: 16, ai: 'boss', xp: 80, sh: 3, col: '#e79ac0', minion: 'gloomling', drops: [['glow', 80, 120, 1]] },
   boss2: { n: 'The Cinder King', hp: 220, dmg: 2, spd: 20, ai: 'boss', xp: 200, sh: 3, col: '#e58b3a', minion: 'cinderimp', drops: [['glow', 250, 350, 1]] },
@@ -533,8 +546,9 @@ function spawnNode(plot) {
     if (plot.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) continue;
     if (plot.ring === 0 && Math.abs(lx - 6) <= 1 && Math.abs(ly - 6) <= 2) continue;
     if (G.map === m && Math.abs(tx - ptx) <= 1 && Math.abs(ty - pty) <= 1) continue;
-    const k = wpick(tbl);
-    put(m, { t: 'node', k, hp: NODES[k].hp, plot: plot.i, hit: 0 }, tx, ty); plot.n++; return true;
+    let k = wpick(tbl); if (Math.random() < .035) k = 'dig';
+    const gild = k !== 'dig' && Math.random() < .045;
+    put(m, { t: 'node', k, hp: NODES[k].hp * (gild ? 2 : 1), plot: plot.i, hit: 0, gild }, tx, ty); plot.n++; return true;
   }
   return false;
 }
@@ -665,14 +679,17 @@ function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY))
 const INP = { k: {}, mx: 0, my: 0, wx: 0, wy: 0, down: false, pressed: false, mouseT: -9 };
 const maxHP = () => 5 + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0);
 const count = id => G.inv[id] || 0;
-const xpNeed = l => 20 + l * 18 + l * l * 5;
+const xpNeed = l => 14 + l * 14 + l * l * 4;
 const bump = (k, n = 1) => G.stats[k] = st(k) + n;
 function canAfford(cost, mult = 1) { for (const k in cost) if (count(k) < cost[k] * mult) return false; return true; }
 function pay(cost, mult = 1) { for (const k in cost) G.inv[k] -= cost[k] * mult; UI.dirty = true; }
 function refund(cost, mult = 1) { for (const k in cost) G.inv[k] = count(k) + cost[k] * mult; UI.dirty = true; }
 function addItem(id, n, quiet) {
-  if (id === 'glow') { n = Math.round(n * (has('haggle') ? 1.3 : 1)); G.glow += n; }
-  else { G.inv[id] = count(id) + n; bump('g_' + id, n); }
+  if (id === 'glow') { n = Math.round(n * (has('haggle') ? 1.3 : 1)); G.glow += n; bump('earned', n); }
+  else {
+    if (!st('g_' + id)) { bump('disc'); if (!G.offline && G.time > 1) { toast(id, 0, 'New discovery: ' + ITEMS[id].n); G.p.xp += 5; } }
+    G.inv[id] = count(id) + n; bump('g_' + id, n);
+  }
   if (G.offline) G.offline[id] = (G.offline[id] || 0) + n; else if (!quiet) toast(id, n);
   UI.dirty = true;
 }
@@ -694,14 +711,17 @@ function dropItem(map, item, n, x, y) {
 function breakNode(map, e, byWisp) {
   const d = NODES[e.k]; kill(map, e);
   if (e.plot !== undefined && map === G.over) G.plots[e.plot].n--;
+  const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) {
     if (Math.random() > ch) continue;
-    let n = rint(a, b) + (has('bounty') ? 1 : 0); if (has('keen') && Math.random() < .25) n *= 2;
+    let n = (rint(a, b) + (has('bounty') && it !== 'glow' ? 1 : 0)) * mult; if (has('keen') && Math.random() < .25) n *= 2;
     if (byWisp) { addItem(it, n, true); } else dropItem(map, it, n, e.x, e.y - 4);
   }
-  if (Math.random() < .3) { if (byWisp) addItem('glow', 1, true); else dropItem(map, 'glow', rint(1, 2), e.x, e.y - 4); }
-  gainXP(d.xp * (byWisp ? .5 : 1));
-  if (map === G.map) { burst(e.x, e.y - 6, ['#f4ecd8', '#cfc6b8', '#8a5a3c'], 8, 50); sfx('break'); }
+  if (Math.random() < .3) { if (byWisp) addItem('glow', 1, true); else dropItem(map, 'glow', rint(1, 2) * mult, e.x, e.y - 4); }
+  bump('m_' + (MAT[e.k] || 's')); if (e.k === 'star') bump('stars'); if (e.k === 'dig') bump('digs');
+  if (e.gild) { bump('gilds'); const g = rint(8, 15) * (1 + (e.plot !== undefined ? G.plots[e.plot].ring : 1)); if (byWisp) addItem('glow', g, true); else { dropItem(map, 'glow', g, e.x, e.y - 4); float(e.x, e.y - 24, 'GILDED!', '#f2c14e'); sfx('coin'); addBlaze(15); } }
+  gainXP(d.xp * (byWisp ? .5 : 1) * (e.gild ? 3 : 1));
+  if (map === G.map) { burst(e.x, e.y - 6, MATFX[MAT[e.k] || 's'][0], e.gild ? 24 : 12, 70); sfx('break'); if (!byWisp) { G.freeze = .035; G.shake = Math.max(G.shake, .08); addBlaze(3); } }
 }
 function hurt(n, fx, fy) {
   const p = G.p; if (p.inv > 0) return;
@@ -717,8 +737,12 @@ function hurt(n, fx, fy) {
 }
 function mobDie(map, e) {
   const d = MOBS[e.k]; kill(map, e);
-  for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b), e.x, e.y - 4);
-  gainXP(d.xp); bump('kills'); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423'], 12, 60); sfx('break');
+  const mult = (e.elite ? 4 : 1) * (blazing() ? 2 : 1);
+  for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
+  if (e.k === 'glint') { bump('glints'); dropItem(map, 'glow', 12 * st('plots'), e.x, e.y - 4); float(e.x, e.y - 20, 'CAUGHT!', '#f2c14e'); sfx('chest'); addBlaze(30); }
+  if (e.elite) { bump('elites'); const l = pick(CHEST_LOOT[Math.min(3, 1 + (st('plots') > 10 ? 1 : 0) + (st('plots') > 24 ? 1 : 0))]); dropItem(map, l[0], rint(l[1], l[2]), e.x, e.y - 4); float(e.x, e.y - 26, 'GREATER ' + d.n + ' DOWN', '#f2c14e'); sfx('chest'); }
+  gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
+  G.freeze = e.elite || e.boss ? .12 : .06; G.shake = Math.max(G.shake, e.elite ? .3 : .12); addBlaze(e.elite ? 25 : 6);
   if (e.boss) {
     const tier = map.tier, r = map.bossRoom; bump('d' + tier, st('d' + tier) ? 0 : 1); $('boss').style.display = 'none';
     for (const o of map.ents) if (o.t === 'mob' && !o.dead) { kill(map, o); burst(o.x, o.y - 5, ['#6f4a9c'], 8, 50); }
@@ -728,9 +752,10 @@ function mobDie(map, e) {
   }
 }
 function hitMob(map, e, dmg) {
-  const p = G.p; e.hp -= dmg; e.hit = .15; e.wasHit = true;
+  const p = G.p, crit = Math.random() < .12; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
+  e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
   const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (!e.boss) { e.kx = (e.x - p.x) / d * 110; e.ky = (e.y - p.y) / d * 110; }
-  float(e.x, e.y - 14, '' + Math.round(dmg), '#ffe9a6'); burst(e.x, e.y - 5, ['#f4ecd8'], 3, 40);
+  float(e.x, e.y - 14 - (e.elite ? 12 : 0), Math.round(dmg) + (crit ? '!' : ''), crit ? '#f2c14e' : '#ffe9a6'); burst(e.x, e.y - 5, crit ? ['#f2c14e', '#ffffff'] : ['#f4ecd8'], crit ? 10 : 4, crit ? 80 : 45);
   if (e.hp <= 0) mobDie(map, e);
 }
 const CHEST_LOOT = [null, [['ironbar', 2, 4], ['plank', 4, 8], ['jam', 1, 2], ['coal', 4, 8]], [['goldbar', 2, 3], ['gear', 2, 3], ['glass', 3, 5], ['cloth', 2, 3]], [['glowstone', 1, 2], ['goldbar', 3, 5], ['lens', 1, 2], ['crystal', 3, 5]]];
@@ -784,23 +809,27 @@ function findTarget(useMouse) {
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
   for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch')) sc(o, o.x, o.y - 6); }
-  for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - 5);
+  for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
+  if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
 }
 function doAction(e) {
   const p = G.p, m = G.map, fresh = INP.pressed;
   if (e.x !== p.x) p.face = e.x > p.x ? 1 : -1;
   if (e.t === 'node') {
-    const d = NODES[e.k]; p.swing = .2; p.cd = .32; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
+    const d = NODES[e.k]; p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'pick'; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
     if ((d.tier || 0) > p.gear.pick) { if (G.time - (e.warn || -9) > 1.2) { e.warn = G.time; float(e.x, e.y - 20, 'NEEDS ' + TIER_NAME[d.tier] + ' PICK', '#e0584e'); sfx('nope'); } return; }
-    e.hp -= GEAR.pick.val[p.gear.pick]; e.hitT = G.time; burst(e.x, e.y - 8, ['#f4ecd8', '#cfc6b8'], 3, 40); sfx('hit');
+    let pw = GEAR.pick.val[p.gear.pick] * (blazing() ? 2 : 1); const crit = Math.random() < .12;
+    if (crit) { pw *= 2; bump('crits'); float(e.x, e.y - 22, 'CRIT!', '#f2c14e'); sfx('crit'); G.freeze = .04; }
+    e.hp -= pw; e.hitT = G.time; matFx(e, crit ? 10 : 5); addBlaze(1);
     if (e.hp <= 0) breakNode(m, e);
   } else if (e.t === 'mob') {
-    p.swing = .2; p.cd = .32; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('swing');
+    p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'blade'; p.sa = Math.atan2(e.y - p.y, e.x - p.x); sfx('swing');
     const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
     if (has('flare')) { for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 30) hitMob(m, o, dmg); }
     else hitMob(m, e, dmg);
   } else if (!fresh) return;
+  else if (e.t === 'water') startFish(e);
   else if (e.t === 'build') UI.open('building', e);
   else if (e.t === 'pillar') { p.swing = .2; p.cd = .3; p.sa = Math.atan2(e.y - p.y, e.x - p.x); strike(e); }
   else if (e.t === 'chest') openChest(m, e);
@@ -850,17 +879,21 @@ function updatePlayer(dt) {
   if (ix || iy || act) G.idleT = 0; else G.idleT += dt;
   const auto = G.auto && G.idleT > 1 && !G.placing;
   if (auto) { const a = autoThink(dt); ix = a.ix; iy = a.iy; act = a.act; }
+  if (INP.dash && !auto) tryDash(ix, iy);
   const l = Math.hypot(ix, iy);
-  let spd = 68 * GEAR.boots.val[p.gear.boots] * (has('swift') ? 1.15 : 1);
+  if (G.fish) tickFish(dt, l > 0 || p.dashT > 0);
+  let spd = 68 * GEAR.boots.val[p.gear.boots] * (has('swift') ? 1.15 : 1) * (blazing() ? 1.25 : 1);
   if (m.kind === 'over' && m.path[Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS)]) spd *= 1.25;
   const f = Math.pow(.0005, dt); p.kx *= f; p.ky *= f;
-  if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk) % 4 === 0 && Math.floor(p.walk - dt * 10) % 4 !== 0) sfx('step'); } else p.walk = 0;
-  moveEnt(p, (ix * spd + p.kx) * dt, (iy * spd + p.ky) * dt, m, 3);
+  if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk * .5) !== Math.floor((p.walk - dt * 10) * .5)) { sfx('step'); G.fx.push({ x: p.x - ix * 3, y: p.y, vx: -ix * 8 + rnd(-4, 4), vy: -6, life: .3, col: '#f4ecd880', g: 0, sz: 2 }); } } else p.walk = 0;
+  p.dashCd = (p.dashCd || 0) - dt;
+  if (p.dashT > 0) { p.dashT -= dt; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); dashFx(m); }
+  else moveEnt(p, (ix * spd + p.kx) * dt, (iy * spd + p.ky) * dt, m, 3);
   p.cd -= dt; p.swing -= dt; p.inv -= dt; G.phoenixT -= dt;
   p.target = auto ? (G.autoTg && Math.hypot(G.autoTg.x - p.x, G.autoTg.y - 6 - (p.y - 5)) < 26 ? G.autoTg : null) : findTarget(G.time - INP.mouseT < 2);
-  if (act && !G.placing) {
+  if (act && !G.placing && !G.fish) {
     if (p.target) { const t = p.target; if (p.cd <= 0 || (INP.pressed && t.t !== 'node' && t.t !== 'mob')) doAction(t); }
-    else if (p.cd <= 0) { p.swing = .2; p.cd = .32; p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); }
+    else if (p.cd <= 0) { p.swing = .2; p.cd = .3; p.tool = 'pick'; p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); }
   }
   p.regen += dt; const rt = (has('wind') ? 3 : 6) * (p.relics.root ? .7 : 1);
   if (p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
@@ -874,7 +907,8 @@ function updateMob(e, dt, m) {
     e.cd -= dt;
     if (e.cd <= 0) { e.cd = rnd(1, 3); e.dir = rnd(6.28); e.still = Math.random() < .4; if (Math.hypot(e.x - e.hx, e.y - e.hy) > 44) { e.dir = Math.atan2(e.hy - e.y, e.hx - e.x); e.still = false; } }
     if (!e.still) { vx = Math.cos(e.dir) * d.spd * .4; vy = Math.sin(e.dir) * d.spd * .4; if (d.ai === 'hop') vx = vy = 0; }
-  } else if (d.ai === 'chase') { vx = dx / ds * d.spd; vy = dy / ds * d.spd; }
+  } else if (d.ai === 'flee') { [vx, vy] = fleeAI(e, dt, dx, dy, ds); }
+  else if (d.ai === 'chase') { vx = dx / ds * d.spd; vy = dy / ds * d.spd; }
   else if (d.ai === 'hop') {
     e.cd -= dt; if (e.cd <= 0) { e.cd = 1.2; e.hv = .4; e.hdx = dx / ds; e.hdy = dy / ds; }
     if (e.hv > 0) { e.hv -= dt; vx = e.hdx * d.spd * 1.5; vy = e.hdy * d.spd * 1.5; }
@@ -893,10 +927,11 @@ function updateMob(e, dt, m) {
   const f = Math.pow(.001, dt); e.kx *= f; e.ky *= f;
   moveEnt(e, (vx + e.kx) * dt, (vy + e.ky) * dt, m, e.boss ? 6 : 3, d.fly);
   if (Math.abs(vx) > 1) e.face = vx > 0 ? 1 : -1;
-  if (d.dmg && ds < (e.boss ? 15 : 9)) hurt(d.dmg, e.x, e.y);
+  if (d.dmg && ds < (e.boss || e.elite ? 15 : 9)) hurt(d.dmg, e.x, e.y);
+  if (e.k === 'glint') tickGlint(e, dt, m);
 }
 function updateEnts(dt) {
-  const m = G.map, p = G.p, mag = has('magnet') ? 80 : 30;
+  const m = G.map, p = G.p, mag = blazing() ? 110 : has('magnet') ? 80 : 30;
   for (const e of m.ents) {
     if (e.dead) continue;
     if (e.t === 'mob') updateMob(e, dt, m);
@@ -905,7 +940,7 @@ function updateEnts(dt) {
       const d = Math.hypot(p.x - e.x, p.y - 4 - e.y);
       if (e.age > .35 && d < mag) { const s = 150 + (mag - d) * 2; e.vx = (p.x - e.x) / d * s; e.vy = (p.y - 4 - e.y) / d * s; }
       e.x += e.vx * dt; e.y += e.vy * dt;
-      if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); sfx('pick'); }
+      if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); pickSfx(); addBlaze(.15); }
       else if (e.age > 180) kill(m, e);
     } else if (e.t === 'proj') {
       e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
@@ -979,11 +1014,14 @@ function updateSpawns(dt) {
   const night = darkness() > .4, pl = pick(owned), ox = pl.px * PLOT, oy = pl.py * PLOT;
   let k = pick(BIOME_MOBS[pl.biome]);
   if (night && Math.random() < (G.p.relics.dawn ? .3 : .6)) k = 'gloomling';
+  let here = 0; for (const e of m.ents) if (e.t === 'mob' && plotAt(Math.floor(e.hx / TS), Math.floor(e.hy / TS)) === pl) here++;
+  if (here >= 2) return;
   if (k === 'tuftle' ? tuft >= 4 : (host >= Math.min(12, 2 + owned.length / 3) || pl.ring === 0)) return;
   for (let i = 0; i < 6; i++) {
     const tx = ox + rint(0, 11), ty = oy + rint(0, 11);
     if (solid(m, tx, ty) || Math.hypot(tx * TS - G.p.x, ty * TS - G.p.y) < 90 || (k !== 'tuftle' && nearLamp(tx, ty))) continue;
-    spawnMob(m, k, tx * TS + 8, ty * TS + 12); if (k !== 'tuftle') burst(tx * TS + 8, ty * TS + 8, ['#6f4a9c', '#3a2548'], 10, 40); break;
+    const mb = spawnMob(m, k, tx * TS + 8, ty * TS + 12); if (k !== 'tuftle' && Math.random() < .09) { mb.elite = true; mb.hp *= 4; }
+    if (k !== 'tuftle') burst(tx * TS + 8, ty * TS + 8, ['#6f4a9c', '#3a2548'], 10, 40); break;
   }
 }
 // ---------- player verbs used by the UI ----------
@@ -1018,6 +1056,7 @@ function buyPlot(pl) {
   banner(BIOMES[pl.biome].name.toUpperCase(), pl.feat ? (pl.feat.k === 'dungeon' ? 'A dark doorway stands here' : pl.feat.k === 'shrine' ? 'An old shrine stands here' : 'Something is guarded here') : 'New land kindled');
 }
 function checkQuest() {
+  checkFeats();
   const q = QUESTS[G.quest]; if (!q) return; const [c, n] = q.c();
   if (c >= n) { G.quest++; addItem('glow', q.r, true); gainXP(10 + G.quest * 6); toast('glow', q.r, 'Quest: ' + q.t); sfx('done'); UI.dirty = true; }
 }
@@ -1030,7 +1069,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
@@ -1046,7 +1085,156 @@ function update(dt) {
     else if (b && G.night) G.fx.push({ x, y, vx: rnd(-6, 6), vy: rnd(-6, 6), life: 2.5, col: '#d8f08a', g: 0, sz: 1 });
   }
   G.shake = Math.max(0, G.shake - dt);
+  INP.pressed = false; INP.dash = false;
+}
+
+// ---- 45-fun.js
+// The "fun layer": Blaze momentum, dash, crits, surprise events, fishing, feats.
+const MAT = { tree: 'w', pine: 'w', frostpine: 'w', ashtree: 'w', willow: 'w', rock: 's', coalrock: 's', ironrock: 's', goldrock: 's', obsidian: 's', crystal: 'c', star: 'c', bush: 'l', reeds: 'l', cactus: 'l', glowshroom: 'l', sandpile: 'd', dig: 'd' };
+const MATFX = { w: [['#8a5a3c', '#5e3b2e', '#7fb860', '#d9a066'], 'chop'], s: [['#9aa0a8', '#6b6f7a', '#cfc6b8', '#f4ecd8'], 'clink'], c: [['#9be3e8', '#4fb3bf', '#ffffff', '#f2c14e'], 'ting'], l: [['#7fb860', '#4f8f4a', '#a8d672'], 'rustle'], d: [['#e8d5a0', '#c9ad72', '#8a5a3c'], 'rustle'] };
+function matFx(e, n) { const f = MATFX[MAT[e.k] || 's']; burst(e.x, e.y - 8, f[0], n, 55); sfx(f[1]); }
+// ---------- Blaze: momentum meter that rewards active play ----------
+const blazing = () => G.blazeT > 0;
+function addBlaze(n) {
+  if (blazing() || G.offline) return;
+  if (G.auto && G.idleT > 1) n *= .4;
+  G.blaze = Math.min(100, (G.blaze || 0) + n); G.blazeIdle = 0;
+  if (G.blaze >= 100) {
+    const p = G.p; G.blazeT = 10; bump('blazes'); banner('BLAZE!', 'Double loot &middot; double speed'); sfx('blaze'); G.shake = .3;
+    burst(p.x, p.y - 8, ['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f'], 50, 130);
+    if (st('blazes') === 1) toast('xp', 0, 'Blaze! Gathering and fighting fills the meter. Use it well.');
+  }
+}
+// ---------- dash ----------
+function tryDash(ix, iy) {
+  const p = G.p; if (p.dashCd > 0 || G.placing) return;
+  let dx = ix, dy = iy;
+  if (!dx && !dy) { if (G.time - INP.mouseT < 2) { dx = INP.wx - p.x; dy = INP.wy - (p.y - 5); } else dx = p.face; }
+  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
+  if (Math.abs(p.dx) > .2) p.face = p.dx > 0 ? 1 : -1; sfx('dash');
+}
+function dashFx(m) {
+  const p = G.p;
+  for (let i = 0; i < 2; i++) G.fx.push({ x: p.x + rnd(-3, 3), y: p.y - rnd(2, 12), vx: -p.dx * 20, vy: -p.dy * 20, life: .3, col: pick(['#f4ecd8', '#f2c14e', '#e58b3a']), g: 0, sz: 2 });
+  const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
+  for (const o of m.ents) if (o.t === 'mob' && !o.dead && o.dashId !== p.dashId && Math.hypot(o.x - p.x, o.y - p.y) < (o.elite || o.boss ? 18 : 12)) { o.dashId = p.dashId; hitMob(m, o, dmg); bump('dashHits'); addBlaze(3); }
+}
+function fleeAI(e, dt, dx, dy, ds) {
+  const s = MOBS[e.k].spd; e.pan = (e.pan || 0) - dt;
+  if (Math.hypot(e.x - (e.lx || 0), e.y - (e.ly || 0)) < s * dt * .3 && e.pan <= 0) { e.pan = .5; e.dir = rnd(6.28); }
+  e.lx = e.x; e.ly = e.y;
+  if (e.pan > 0) return [Math.cos(e.dir) * s, Math.sin(e.dir) * s];
+  const w = Math.sin(e.tm * 4) * .5; return [(-dx / ds - dy / ds * w) * s, (-dy / ds + dx / ds * w) * s];
+}
+// ---------- fishing ----------
+const FISH = { ember: [['cinder', 50], ['obsidian', 25], ['goldore', 25]], mire: [['fish', 45], ['slime', 25], ['glowcap', 20], ['sunfish', 10]], '': [['fish', 66], ['sunfish', 7], ['essence', 9], ['glow', 18]] };
+const _wt = { t: 'water' };
+function waterTarget(useMouse) {
+  const p = G.p, m = G.over, tx = useMouse ? Math.floor(INP.wx / TS) : Math.floor(p.x / TS) + p.face, ty = useMouse ? Math.floor(INP.wy / TS) : Math.floor((p.y - 3) / TS);
+  if (tx < 0 || ty < 0 || tx >= WORLD || ty >= WORLD || m.tiles[ty * WORLD + tx] !== T_WATER || !plotAt(tx, ty).owned) return null;
+  const x = tx * TS + 8, y = ty * TS + 14; if (Math.hypot(x - p.x, y - 6 - (p.y - 5)) > 36) return null;
+  _wt.x = x; _wt.y = y; _wt.tx = tx; _wt.ty = ty; return _wt;
+}
+function startFish(e) {
+  G.fish = { x: e.x, y: e.y - 6, t: rnd(1.2, 3.4), st: 0, biome: plotAt(e.tx, e.ty).biome }; sfx('swing'); G.p.swing = .2; G.p.tool = 'pick'; G.p.sa = Math.atan2(e.y - G.p.y, e.x - G.p.x);
+  if (!st('hintF')) { bump('hintF'); toast('fish', 0, 'Fishing: wait for the ! then click or press Space.'); }
+}
+function tickFish(dt, moved) {
+  const f = G.fish, p = G.p; if (moved || G.map !== G.over) { G.fish = null; return; }
+  f.t -= dt;
+  if (f.st === 0) { if (INP.pressed) { G.fish = null; return; } if (f.t <= 0) { f.st = 1; f.t = .85; sfx('bite'); burst(f.x, f.y, ['#ffffff', '#9be3e8'], 6, 40); } }
+  else if (INP.pressed) {
+    const it = wpick(FISH[f.biome] || FISH['']), n = it === 'glow' ? rint(15, 40) : 1;
+    addItem(it, n); bump('fish'); gainXP(6); addBlaze(8); sfx('chest'); G.freeze = .05;
+    burst(f.x, f.y, ['#ffffff', '#9be3e8', '#5aa9e6'], 16, 80); float(p.x, p.y - 26, it === 'glow' ? 'TREASURE!' : ITEMS[it].n + '!', '#9be3e8'); G.fish = null;
+  } else if (f.t <= 0) { float(f.x, f.y - 8, 'GOT AWAY', '#e0584e'); sfx('nope'); G.fish = null; }
   INP.pressed = false;
+}
+// ---------- surprise events ----------
+function freeNear(min, max) {
+  const m = G.over, p = G.p, px = Math.floor(p.x / TS), py = Math.floor(p.y / TS);
+  for (let i = 0; i < 30; i++) {
+    const a = rnd(6.28), r = rnd(min, max), tx = Math.round(px + Math.cos(a) * r), ty = Math.round(py + Math.sin(a) * r);
+    if (!solid(m, tx, ty) && !m.path[ty * WORLD + tx]) { const pl = plotAt(tx, ty), lx = tx % PLOT, ly = ty % PLOT; if (pl.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) continue; return [tx, ty]; }
+  }
+  return null;
+}
+function tickFun(dt) {
+  const p = G.p;
+  if (blazing()) {
+    G.blazeT -= dt; G.blaze = Math.max(0, G.blazeT * 10);
+    if (Math.random() < dt * 30) G.fx.push({ x: p.x + rnd(-4, 4), y: p.y - rnd(0, 12), vx: rnd(-8, 8), vy: rnd(-40, -15), life: rnd(.3, .6), col: pick(['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f']), g: 0, sz: Math.random() < .4 ? 2 : 1 });
+  } else { G.blazeIdle = (G.blazeIdle || 0) + dt; if (G.blazeIdle > 4 && G.blaze > 0) G.blaze = Math.max(0, G.blaze - dt * 6); }
+  if (AU.lp) AU.lp.frequency.value = blazing() ? 5200 : 1500;
+  G.pcT = (G.pcT || 0) - dt; if (G.pcT <= 0) G.pc = 0;
+  G.stars = G.stars || [];
+  for (const s of G.stars) {
+    s.t -= dt;
+    if (s.t <= 0) {
+      const m = G.over, i = s.ty * WORLD + s.tx; s.dead = true;
+      if (!m.occ[i]) put(m, { t: 'node', k: 'star', hp: NODES.star.hp, hit: 0 }, s.tx, s.ty);
+      if (G.map === m) { G.shake = .45; G.freeze = .06; sfx('star'); burst(s.tx * TS + 8, s.ty * TS + 8, ['#f2c14e', '#ffe9a6', '#ffffff', '#e58b3a'], 40, 130); }
+    }
+  }
+  if (G.stars.length && G.stars[0].dead) G.stars = G.stars.filter(s => !s.dead);
+  if (G.map !== G.over) return;
+  G.glintT = (G.glintT === undefined ? 70 : G.glintT) - dt;
+  if (G.glintT <= 0) {
+    G.glintT = rnd(90, 150); const q = freeNear(5, 8);
+    if (q) { spawnMob(G.over, 'glint', q[0] * TS + 8, q[1] * TS + 12, { life: 28 }); sfx('glint'); toast('glow', 0, 'A Glint is nearby. Catch it! (Shift to dash)'); burst(q[0] * TS + 8, q[1] * TS + 6, ['#f2c14e', '#ffe9a6'], 20, 80); }
+  }
+  G.starT = (G.starT === undefined ? 110 : G.starT) - dt;
+  if (G.starT <= 0) {
+    G.starT = rnd(160, 250); const q = freeNear(3, 7);
+    if (q) { G.stars.push({ tx: q[0], ty: q[1], t: 2.6 }); sfx('glint'); toast('glowstone', 0, 'A star is falling nearby!'); }
+  }
+}
+function tickGlint(e, dt, m) { // called for every glint each frame
+  e.life -= dt; if (Math.random() < dt * 14) G.fx.push({ x: e.x + rnd(-5, 5), y: e.y - rnd(2, 9), vx: 0, vy: -8, life: .5, col: pick(['#f2c14e', '#ffe9a6', '#ffffff']), g: 0, sz: 1 });
+  if (e.life <= 0) { kill(m, e); burst(e.x, e.y - 5, ['#f2c14e', '#ffe9a6'], 14, 60); float(e.x, e.y - 14, 'IT SLIPPED AWAY', '#cfc6b8'); }
+}
+function pickSfx() { G.pc = Math.min(16, (G.pc || 0) + 1); G.pcT = .7; if (AU.ctx && !AU.mute) AU.tone(620 * Math.pow(2, G.pc / 12), .07, 'square', .04, 180); }
+// ---------- feats: lots of small goals, each with a reward ----------
+const FEATS = [
+  ['wood1', 'Woodcutter', 'Fell 40 trees', () => [st('m_w'), 40], 50], ['wood2', 'Lumberjack', 'Fell 300 trees', () => [st('m_w'), 300], 300],
+  ['stone1', 'Stonebreaker', 'Break 40 rocks', () => [st('m_s'), 40], 50], ['stone2', 'Quarrier', 'Break 300 rocks', () => [st('m_s'), 300], 300],
+  ['kill1', 'Gloom Swatter', 'Defeat 10 monsters', () => [st('kills'), 10], 60], ['kill2', 'Monster Hunter', 'Defeat 100 monsters', () => [st('kills'), 100], 400, 1],
+  ['crit', 'Sharp Eye', 'Land 30 critical hits', () => [st('crits'), 30], 80], ['dash', 'Comet', 'Dash through 25 monsters', () => [st('dashHits'), 25], 150],
+  ['blaze1', 'First Blaze', 'Fill the Blaze meter', () => [st('blazes'), 1], 40], ['blaze2', 'Wildfire', 'Blaze 15 times', () => [st('blazes'), 15], 300, 1],
+  ['gild', 'Gilded Touch', 'Break 5 gilded things', () => [st('gilds'), 5], 150], ['star', 'Stargazer', 'Crack open 3 fallen stars', () => [st('stars'), 3], 200, 1],
+  ['glint1', 'Glint Catcher', 'Catch a Glint', () => [st('glints'), 1], 100], ['glint2', 'Glint Hunter', 'Catch 6 Glints', () => [st('glints'), 6], 500, 1],
+  ['elite', 'Giant Slayer', 'Defeat 3 Greater monsters', () => [st('elites'), 3], 250], ['dig', 'Treasure Nose', 'Dig up 5 buried caches', () => [st('digs'), 5], 120],
+  ['fish1', 'Angler', 'Land 10 catches', () => [st('fish'), 10], 80], ['fish2', 'Master Angler', 'Land 60 catches', () => [st('fish'), 60], 400, 1],
+  ['build', 'Homemaker', 'Have 12 buildings standing', () => [G.builds.length - 1, 12], 150], ['shrine', 'Shrine Keeper', 'Awaken 4 shrines', () => [st('puzzles'), 4], 400, 1],
+  ['rich1', 'Glowing', 'Earn 1,000 Glow', () => [st('earned'), 1000], 100], ['rich2', 'Radiant', 'Earn 20,000 Glow', () => [st('earned'), 20000], 1000, 1],
+  ['disc1', 'Curious', 'Discover 12 kinds of item', () => [st('disc'), 12], 80], ['disc2', 'Collector', 'Discover 28 kinds of item', () => [st('disc'), 28], 600, 1]
+];
+function checkFeats() {
+  for (const [id, n, , fn, r, sp] of FEATS) {
+    if (st('f_' + id)) continue; const [c, need] = fn(); if (c < need) continue;
+    bump('f_' + id); addItem('glow', r, true); if (sp) G.p.sp++; gainXP(15); sfx('chest');
+    toast('relic', 0, 'Feat: ' + n + ' (+' + r + ' Glow' + (sp ? ', +1 skill point' : '') + ')');
+  }
+}
+function featsHTML() {
+  const done = FEATS.filter(f => st('f_' + f[0])).length;
+  return `<hr><b>Feats</b> <span class="dim">${done}/${FEATS.length}</span>` + FEATS.map(([id, n, d, fn, r, sp]) => { const ok = st('f_' + id), [c, need] = fn(); return `<div class="row" style="padding:3px 6px"><div class="g"><b style="color:${ok ? 'var(--green)' : 'var(--line)'}">${ok ? '&#10003; ' : ''}${n}</b> <small>${d}${ok ? '' : ` (${fmt(Math.min(c, need))}/${fmt(need)})`}</small></div><span class="cost">${img('glow', 's')}${r}${sp ? ' ' + img('tome', 's') : ''}</span></div>`; }).join('');
+}
+// ---------- drawing for this layer ----------
+function drawFun(ox, oy, t) {
+  for (const s of G.stars || []) {
+    const x = s.tx * TS + 8 - ox, y = s.ty * TS + 12 - oy, k = clamp(1 - s.t / 2.6, 0, 1), sh = SPR.shadow[k > .66 ? 2 : k > .33 ? 1 : 0];
+    X.drawImage(sh, Math.round(x - sh.width / 2), y - 2);
+    const fx = Math.round(x + s.t * 46), fy = Math.round(y - s.t * 150); X.drawImage(SPR.star, fx - 6, fy - 10);
+    G.fx.push({ x: fx + ox + rnd(-2, 2), y: fy + oy - 4, vx: 20, vy: -60, life: .35, col: pick(['#f2c14e', '#ffe9a6', '#ffffff']), g: 0, sz: 2 });
+  }
+  const f = G.fish;
+  if (f) {
+    const p = G.p, bx = Math.round(f.x - ox), by = Math.round(f.y - oy + (f.st ? Math.sin(t * 40) * 1.5 : Math.sin(t * 3))), hx = p.x - ox + p.face * 5, hy = p.y - oy - 10;
+    X.fillStyle = '#f4ecd8'; for (let i = 0; i <= 10; i++) { const q = i / 10; X.fillRect(Math.round(hx + (bx - hx) * q), Math.round(hy + (by - hy) * q + Math.sin(q * Math.PI) * 5), 1, 1); }
+    X.fillStyle = '#d0483f'; X.fillRect(bx - 1, by - 1, 3, 2); X.fillStyle = '#ffffff'; X.fillRect(bx - 1, by + 1, 3, 1);
+    if (f.st && Math.floor(t * 12) % 2) { ptext(X, '!', bx, by - 12, '#f2c14e'); ptext(X, '!', bx + 1, by - 12, '#f2c14e'); }
+  }
 }
 
 // ---- 50-render.js
@@ -1062,6 +1250,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 function sprBase(e) { // sprite + whether it is "lit"
   switch (e.t) {
     case 'node': return SPR[e.k];
+    case 'water': return null;
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
     case 'portal': return SPR.arch[e.tier];
@@ -1071,9 +1260,9 @@ function sprBase(e) { // sprite + whether it is "lit"
 function drawEnt(e, ox, oy, t) {
   const sx = Math.round(e.x - ox), sy = Math.round(e.y - oy);
   if (e.t === 'mob') {
-    const d = MOBS[e.k]; let s = SPR[e.k]; if (e.face > 0 && e.k === 'thornback') s = flip(s);
+    const d = MOBS[e.k]; let s = SPR[e.k]; if (e.face > 0 && e.k === 'thornback') s = flip(s); if (e.elite) s = big(s);
     let z = d.fly ? 7 + Math.sin(e.tm * 5) * 2 : e.hv > 0 ? Math.sin((1 - e.hv / .4) * Math.PI) * 7 : 0;
-    const sh = SPR.shadow[d.sh]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2);
+    const sh = SPR.shadow[e.elite ? 3 : d.sh]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2);
     const b = Math.round(Math.sin(e.tm * 7) * (e.boss ? 1.5 : 1)), w = s.width, h = s.height;
     X.drawImage(e.hit > 0 ? flash(s) : s, sx - (w >> 1), Math.round(sy + 1 - h - z) - (b > 0 ? b : 0), w, h + (b > 0 ? b : 0));
     return;
@@ -1088,9 +1277,10 @@ function drawEnt(e, ox, oy, t) {
     X.drawImage(SPR.shadow[1], sx - 6, sy - 2);
     let s = SPR.wick[p.walk ? [1, 0, 2, 0][Math.floor(p.walk) % 4] : 0]; if (p.face < 0) s = flip(s);
     const bob = p.walk ? 0 : Math.round(Math.sin(t * 3) * .6);
-    X.drawImage(s, sx - 6, sy + 2 - 13 + bob); drawFlame(X, sx, sy - 11 + bob, 1, t);
+    X.drawImage(s, sx - 6, sy + 2 - 13 + bob); drawFlame(X, sx, sy - 11 + bob, blazing() ? 2 : 1, t);
     if (p.swing > 0) {
-      const pr = 1 - p.swing / .2;
+      const pr = 1 - p.swing / .2, ta = p.sa - 1.1 + pr * 2.2;
+      X.save(); X.translate(sx, sy - 6); X.rotate(ta + Math.PI / 4); X.drawImage(ICON[p.tool || 'pick'], 3, -11); X.restore();
       for (let i = 0; i < 6; i++) { const a = p.sa - 1 + pr * 2 - i * .2; X.fillStyle = i < 2 ? '#fff' : i < 4 ? '#f4ecd8' : '#cfc6b8'; const s2 = i < 3 ? 2 : 1; X.fillRect(Math.round(sx + Math.cos(a) * 12), Math.round(sy - 6 + Math.sin(a) * 11), s2, s2); }
     }
     return;
@@ -1099,7 +1289,10 @@ function drawEnt(e, ox, oy, t) {
   const w = s.width, h = s.height, hitA = t - (e.hitT || -9), dx = hitA < .12 ? (Math.floor(t * 40) % 2 ? 1 : -1) : 0;
   if (e.t === 'node' || e.t === 'chest') { const sh = SPR.shadow[w > 14 ? 2 : 1]; X.drawImage(sh, sx - (sh.width >> 1), sy - 2); }
   const lit = e.t === 'pillar' && e.kind === 'chime' && e.lit > 0;
-  X.drawImage(hitA < .05 || lit ? flash(s) : s, sx - (w >> 1) + dx, sy + 2 - h);
+  const im = hitA < .05 || lit ? flash(s) : e.gild ? gild(s) : s;
+  if (e.t === 'node' && hitA < .14) { const q = 1 - hitA / .14, ww = Math.round(w * (1 + .24 * q)), hh = Math.round(h * (1 - .2 * q)); X.drawImage(im, sx - (ww >> 1), sy + 2 - hh, ww, hh); }
+  else X.drawImage(im, sx - (w >> 1) + (e.t === 'node' ? 0 : dx), sy + 2 - h);
+  if (e.gild && Math.random() < .12) G.fx.push({ x: e.x + rnd(-7, 7), y: e.y - rnd(0, h), vx: 0, vy: -6, life: .5, col: pick(['#ffffff', '#ffe9a6', '#f2c14e']), g: 0, sz: 1 });
   if (e.t === 'build') {
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
@@ -1113,7 +1306,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -1163,6 +1356,7 @@ function render(dt) {
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
     X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15);
   }
+  drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }
   // lighting
   const dk = darkness();
@@ -1170,7 +1364,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0));
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
       else if (e.t === 'node') { const r = NODES[e.k].light; if (r) L(e.x, e.y - 6, r); }
@@ -1180,9 +1374,10 @@ function render(dt) {
     }
     X.drawImage(LC, 0, 0);
   }
+  if (blazing()) { X.fillStyle = 'rgba(229,139,58,.07)'; X.fillRect(0, 0, VW, VH); }
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : LABEL[tg.t], tg.x - ox, tg.y - oy - (sprBase(tg).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -1270,7 +1465,7 @@ const UI = {
     } else if (k === 'help') {
       title = 'Journal';
       h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join('');
-      h += `<hr><div class="keys"><b>WASD / arrows</b> move<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`;
+      h += featsHTML() + `<hr><div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits)<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`;
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
       h += `<p>Your land kept working for ${m >= 60 ? (m / 60).toFixed(1) + ' hours' : m + ' minutes'}:</p><div class="grid">` + Object.keys(a.got).map(i => `<div class="slot" data-tip="${i === 'glow' ? 'Glow' : ITEMS[i].n}">${img(i)}<span>+${fmt(a.got[i])}</span></div>`).join('') + `</div><p style="text-align:right"><button data-act="close">Lovely</button></p>`;
@@ -1331,6 +1526,7 @@ function initUI() {
   });
 }
 function uiFrame(dt) {
+  const bz = $('blzf'); bz.style.width = clamp(G.blaze || 0, 0, 100) + '%'; $('blz').className = blazing() ? 'hot' : '';
   UI.hudT -= dt;
   if (UI.dirty || UI.hudT <= 0) { UI.hud(); if (UI.dirty && UI.kind) { const s = $('pbody').scrollTop; UI.render(); $('pbody').scrollTop = s; } UI.dirty = false; UI.hudT = .3; }
   if (UI.kind === 'building') {
@@ -1400,6 +1596,16 @@ function sfx(n) {
     case 'done': a.tone(660, .09, 'triangle', .09); a.tone(990, .16, 'triangle', .09, 0, .09); break;
     case 'chest': [523, 659, 784, 1047].forEach((f, i) => a.tone(f, .14, 'square', .05, 0, i * .07)); break;
     case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => a.tone(f, .2, 'triangle', .09, 0, i * .08)); break;
+    case 'chop': a.noise(.09, .2, 380); a.tone(120 + Math.random() * 30, .09, 'triangle', .12, -50); break;
+    case 'clink': a.tone(1000 + Math.random() * 300, .05, 'square', .04, -200); a.noise(.05, .13, 2800); break;
+    case 'rustle': a.noise(.08, .1, 3500, 0, 'highpass'); break;
+    case 'ting': a.tone(1600 + Math.random() * 400, .2, 'triangle', .07); a.noise(.03, .06, 5000, 0, 'highpass'); break;
+    case 'crit': a.tone(1320, .08, 'square', .06); a.tone(1760, .16, 'square', .06, 0, .05); break;
+    case 'dash': a.noise(.16, .12, 1800); a.tone(300, .14, 'sine', .06, 500); break;
+    case 'blaze': a.noise(.6, .16, 500, 0, 'lowpass'); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => a.tone(f, .22, 'sawtooth', .05, 0, i * .05)); break;
+    case 'star': a.tone(1800, .5, 'triangle', .08, -1500); a.noise(.35, .25, 300, 0, 'lowpass'); break;
+    case 'bite': a.tone(990, .06, 'square', .08); a.tone(990, .06, 'square', .08, 0, .11); break;
+    case 'glint': [1568, 2093, 2637, 3136].forEach((f, i) => a.tone(f, .12, 'triangle', .06, 0, i * .06)); break;
     case 'kindle': a.noise(.7, .14, 300, 0, 'lowpass'); a.tone(196, .6, 'triangle', .1, 200); a.tone(392, .5, 'triangle', .07, 400, .2); break;
   }
 }
@@ -1429,14 +1635,14 @@ window.addEventListener('load', () => {
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
     if (!G) return; AU.init();
-    if (!e.repeat) { if (k === ' ' || k === 'e') INP.pressed = true; hotkey(k); }
+    if (!e.repeat) { if (k === ' ' || k === 'e') INP.pressed = true; if (k === 'shift') INP.dash = true; hotkey(k); }
     INP.k[k] = true;
   });
   window.addEventListener('keyup', e => { INP.k[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { INP.k = {}; INP.down = false; });
   C.addEventListener('pointerdown', e => {
     if (!G) return; AU.init(); mouseAt(e);
-    if (e.button === 2) { G.placing = null; return; }
+    if (e.button === 2) { if (G.placing) G.placing = null; else INP.dash = true; return; }
     if (UI.kind) { UI.close(); return; }
     if (G.placing) { place(G.placing, Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)); G.dragPlace = true; return; }
     if (G.hoverPlot) { const h = G.hoverPlot; if (G.glow < plotCost() || (G.armPlot === h && G.time - G.armT < 4)) { buyPlot(h); G.armPlot = null; } else { G.armPlot = h; G.armT = G.time; sfx('tick'); } return; }
@@ -1469,7 +1675,8 @@ window.addEventListener('load', () => {
       const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
-      update(dt); render(dt); uiFrame(dt);
+      if (G.freeze > 0) G.freeze -= dt; else update(dt);
+      render(dt); uiFrame(dt);
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }
     requestAnimationFrame(frame);

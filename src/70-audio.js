@@ -56,6 +56,16 @@ function sfx(n) {
     case 'done': a.tone(660, .09, 'triangle', .09); a.tone(990, .16, 'triangle', .09, 0, .09); break;
     case 'chest': [523, 659, 784, 1047].forEach((f, i) => a.tone(f, .14, 'square', .05, 0, i * .07)); break;
     case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => a.tone(f, .2, 'triangle', .09, 0, i * .08)); break;
+    case 'chop': a.noise(.09, .2, 380); a.tone(120 + Math.random() * 30, .09, 'triangle', .12, -50); break;
+    case 'clink': a.tone(1000 + Math.random() * 300, .05, 'square', .04, -200); a.noise(.05, .13, 2800); break;
+    case 'rustle': a.noise(.08, .1, 3500, 0, 'highpass'); break;
+    case 'ting': a.tone(1600 + Math.random() * 400, .2, 'triangle', .07); a.noise(.03, .06, 5000, 0, 'highpass'); break;
+    case 'crit': a.tone(1320, .08, 'square', .06); a.tone(1760, .16, 'square', .06, 0, .05); break;
+    case 'dash': a.noise(.16, .12, 1800); a.tone(300, .14, 'sine', .06, 500); break;
+    case 'blaze': a.noise(.6, .16, 500, 0, 'lowpass'); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => a.tone(f, .22, 'sawtooth', .05, 0, i * .05)); break;
+    case 'star': a.tone(1800, .5, 'triangle', .08, -1500); a.noise(.35, .25, 300, 0, 'lowpass'); break;
+    case 'bite': a.tone(990, .06, 'square', .08); a.tone(990, .06, 'square', .08, 0, .11); break;
+    case 'glint': [1568, 2093, 2637, 3136].forEach((f, i) => a.tone(f, .12, 'triangle', .06, 0, i * .06)); break;
     case 'kindle': a.noise(.7, .14, 300, 0, 'lowpass'); a.tone(196, .6, 'triangle', .1, 200); a.tone(392, .5, 'triangle', .07, 400, .2); break;
   }
 }

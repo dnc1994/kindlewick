@@ -6,15 +6,17 @@ const ITEMS = {
   plank: { n: 'Plank', p: 4 }, rope: { n: 'Rope', p: 5 }, brick: { n: 'Brick', p: 4 }, ironbar: { n: 'Iron Bar', p: 16 }, goldbar: { n: 'Gold Bar', p: 30 },
   glass: { n: 'Glass', p: 10 }, gear: { n: 'Gear', p: 22 }, cloth: { n: 'Cloth', p: 14 }, lens: { n: 'Lens', p: 40 }, glowstone: { n: 'Glowstone', p: 120 },
   jam: { n: 'Berry Jam', p: 12, heal: 4 }, stew: { n: 'Glow Stew', p: 30, heal: 99 },
+  fish: { n: 'Pondfish', p: 6, heal: 2 }, sunfish: { n: 'Sunfish', p: 70 }, roast: { n: 'Roast Fish', p: 22, heal: 6 },
   essence: { n: 'Gloom Essence', p: 6 }, chitin: { n: 'Chitin', p: 9 }, silk: { n: 'Frost Silk', p: 12 }, cinder: { n: 'Cinder', p: 12 }, slime: { n: 'Bog Slime', p: 9 }
 };
 const ITEM_DESC = {
+  fish: 'Eat to restore 2 hearts, or roast it at the Hearth.', sunfish: 'A rare, shining catch. Sells very well.', roast: 'Eat to restore 6 hearts.',
   berry: 'Eat to restore 1 heart.', fruit: 'Eat to restore 2 hearts.', jam: 'Eat to restore 4 hearts.', stew: 'Eat to fully restore your flame.',
   essence: 'Left behind by Gloomlings. Wisps are drawn to it.', glowstone: 'Bottled daylight. Needed for the finest gear.'
 };
 // recipes: in -> out, t = seconds
 const RECIPES = {
-  charcoal: { in: { wood: 3 }, out: ['coal', 1], t: 5 }, jam: { in: { berry: 3 }, out: ['jam', 1], t: 6 }, stew: { in: { fruit: 2, glowcap: 1 }, out: ['stew', 1], t: 10 },
+  charcoal: { in: { wood: 3 }, out: ['coal', 1], t: 5 }, roast: { in: { fish: 2 }, out: ['roast', 1], t: 6 }, jam: { in: { berry: 3 }, out: ['jam', 1], t: 6 }, stew: { in: { fruit: 2, glowcap: 1 }, out: ['stew', 1], t: 10 },
   plank: { in: { wood: 2 }, out: ['plank', 1], t: 3 }, rope: { in: { fiber: 3 }, out: ['rope', 1], t: 3 }, gear: { in: { ironbar: 1 }, out: ['gear', 1], t: 5 },
   cloth: { in: { rope: 2 }, out: ['cloth', 1], t: 6 }, lens: { in: { glass: 2, crystal: 1 }, out: ['lens', 1], t: 8 },
   brick: { in: { stone: 2 }, out: ['brick', 1], t: 4 }, ironbar: { in: { ironore: 2, coal: 1 }, out: ['ironbar', 1], t: 6 }, goldbar: { in: { goldore: 2, coal: 1 }, out: ['goldbar', 1], t: 8 },
@@ -23,7 +25,7 @@ const RECIPES = {
   s_bar: { in: { ironbar: 5 }, out: ['glow', 130], t: 10 }, s_cloth: { in: { cloth: 5 }, out: ['glow', 115], t: 10 }, s_gold: { in: { goldbar: 5 }, out: ['glow', 250], t: 12 }, s_glow: { in: { glowstone: 1 }, out: ['glow', 200], t: 12 }
 };
 const BUILD = {
-  hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'stew'], light: 88, fixed: true },
+  hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'roast', 'stew'], light: 88, fixed: true },
   workbench: { n: 'Workbench', d: 'Shape raw materials. Upgrade your gear here.', cost: { wood: 10, stone: 4 }, kind: 'craft', recipes: ['plank', 'rope', 'gear', 'cloth', 'lens'], gear: true },
   kiln: { n: 'Kiln', d: 'Fires bricks, bars and glass.', cost: { stone: 15, wood: 5 }, kind: 'craft', recipes: ['brick', 'ironbar', 'goldbar', 'glass', 'glowstone'], light: 40 },
   garden: { n: 'Garden Bed', d: 'Grows food on its own. What grows depends on the land.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
@@ -50,7 +52,9 @@ const NODES = {
   obsidian: { n: 'Obsidian', hp: 18, tier: 3, xp: 12, drops: [['obsidian', 1, 2, 1]] }, crystal: { n: 'Frost Crystal', hp: 14, tier: 2, xp: 10, drops: [['crystal', 1, 2, 1]] },
   bush: { n: 'Berry Bush', hp: 2, xp: 1, drops: [['berry', 2, 3, 1], ['fiber', 1, 1, .3]] }, reeds: { n: 'Reeds', hp: 2, xp: 1, drops: [['fiber', 2, 3, 1]] },
   cactus: { n: 'Cactus', hp: 4, xp: 3, drops: [['fiber', 1, 2, 1], ['fruit', 1, 1, .7]] }, sandpile: { n: 'Sand', hp: 3, xp: 2, drops: [['sand', 2, 4, 1]] },
-  glowshroom: { n: 'Glowcap', hp: 3, xp: 3, drops: [['glowcap', 1, 2, 1]], light: 32 }
+  glowshroom: { n: 'Glowcap', hp: 3, xp: 3, drops: [['glowcap', 1, 2, 1]], light: 32 },
+  star: { n: 'Fallen Star', hp: 8, xp: 25, drops: [['glow', 30, 60, 1], ['crystal', 1, 2, .5], ['glowstone', 1, 1, .2]], light: 48 },
+  dig: { n: 'Buried Cache', hp: 3, xp: 8, drops: [['glow', 15, 40, 1], ['goldore', 1, 3, .4], ['ironbar', 1, 2, .35], ['crystal', 1, 1, .15], ['glowstone', 1, 1, .04]] }
 };
 const BIOME_NODES = {
   meadow: [['tree', 30], ['rock', 22], ['bush', 14], ['reeds', 14], ['coalrock', 8], ['ironrock', 6]],
@@ -73,6 +77,7 @@ const MOBS = {
   frostmoth: { n: 'Frost Moth', hp: 9, dmg: 1, spd: 34, ai: 'shoot', fly: 1, xp: 9, sh: 1, col: '#9be3e8', drops: [['silk', 1, 2, 1], ['glow', 4, 8, 1]] },
   cinderimp: { n: 'Cinder Imp', hp: 12, dmg: 2, spd: 40, ai: 'shoot', xp: 12, sh: 0, col: '#e58b3a', drops: [['cinder', 1, 2, 1], ['glow', 6, 10, 1]] },
   bogtoad: { n: 'Bog Toad', hp: 18, dmg: 2, spd: 60, ai: 'hop', xp: 11, sh: 2, drops: [['slime', 1, 2, 1], ['glow', 5, 9, 1]] },
+  glint: { n: 'Glint', hp: 8, dmg: 0, spd: 64, ai: 'flee', xp: 25, sh: 1, drops: [['glow', 40, 70, 1]] },
   tuftle: { n: 'Tuftle', hp: 4, dmg: 0, spd: 16, ai: 'wander', xp: 2, sh: 1, drops: [['fiber', 2, 3, 1]] },
   boss1: { n: 'The Rootmother', hp: 90, dmg: 2, spd: 16, ai: 'boss', xp: 80, sh: 3, col: '#e79ac0', minion: 'gloomling', drops: [['glow', 80, 120, 1]] },
   boss2: { n: 'The Cinder King', hp: 220, dmg: 2, spd: 20, ai: 'boss', xp: 200, sh: 3, col: '#e58b3a', minion: 'cinderimp', drops: [['glow', 250, 350, 1]] },

@@ -69,8 +69,9 @@ function spawnNode(plot) {
     if (plot.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) continue;
     if (plot.ring === 0 && Math.abs(lx - 6) <= 1 && Math.abs(ly - 6) <= 2) continue;
     if (G.map === m && Math.abs(tx - ptx) <= 1 && Math.abs(ty - pty) <= 1) continue;
-    const k = wpick(tbl);
-    put(m, { t: 'node', k, hp: NODES[k].hp, plot: plot.i, hit: 0 }, tx, ty); plot.n++; return true;
+    let k = wpick(tbl); if (Math.random() < .035) k = 'dig';
+    const gild = k !== 'dig' && Math.random() < .045;
+    put(m, { t: 'node', k, hp: NODES[k].hp * (gild ? 2 : 1), plot: plot.i, hit: 0, gild }, tx, ty); plot.n++; return true;
   }
   return false;
 }
