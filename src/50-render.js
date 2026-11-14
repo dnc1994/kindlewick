@@ -11,6 +11,8 @@ function sprBase(e) { // sprite + whether it is "lit"
   switch (e.t) {
     case 'node': return SPR[e.k];
     case 'water': return null;
+    case 'npc': return SPR.folk[e.id];
+    case 'cocoon': return SPR.cocoon;
     case 'wonder': return SPR.wonder[e.id][st('w_' + e.id) ? 1 : 0];
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
@@ -35,6 +37,7 @@ function drawEnt(e, ox, oy, t) {
     X.drawImage(ic, sx - 4, Math.round(sy - 8 - e.z - (e.z === 0 ? Math.sin(t * 5 + e.x) * 1.2 : 0))); return;
   }
   if (e.t === 'pproj') { drawPProj(e, sx, sy); return; }
+  if (e.t === 'npc') { drawNpc(e, sx, sy, t); return; }
   if (e.t === 'proj') { X.fillStyle = e.col; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#fff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
   if (e === G.p) {
     const p = e; if (p.inv > 0 && Math.floor(t * 14) % 2) return;
@@ -71,7 +74,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -164,6 +167,7 @@ function render(dt) {
       else if (e.t === 'portal') L(e.x, e.y - 6, 32); else if (e.t === 'proj') L(e.x, e.y, 16); else if (e.t === 'drop' && e.item === 'glow') L(e.x, e.y - 4, 16);
       else if (e.t === 'mob' && e.boss) L(e.x, e.y - 8, 40);
       else if (e.t === 'wonder' && st('w_' + e.id)) L(e.x, e.y - 30, 120);
+      else if (e.t === 'npc') L(e.x, e.y - 6, 32); else if (e.t === 'cocoon') L(e.x, e.y - 6, 16);
     }
     X.drawImage(LC, 0, 0);
   }
@@ -171,7 +175,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -180,7 +184,7 @@ function render(dt) {
       const hov = G.hoverPlot === pl, bob = Math.round(Math.sin(t * 2 + pl.i) * 2);
       if (hov) { X.fillStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (plotAt(tx, ty) !== pl) continue; const sx = tx * TS - ox, sy = ty * TS - oy; if (plotAt(tx, ty - 1) !== pl) X.fillRect(sx, sy, 16, 1); if (plotAt(tx, ty + 1) !== pl) X.fillRect(sx, sy + 15, 16, 1); if (plotAt(tx - 1, ty) !== pl) X.fillRect(sx, sy, 1, 16); if (plotAt(tx + 1, ty) !== pl) X.fillRect(sx + 15, sy, 1, 16); } ptext(X, G.armPlot === pl && t - G.armT < 4 ? 'CLICK AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
       X.drawImage(ICON.glow, px - 4 - (('' + cost).length * 2 + 3), py - 6 + bob); ptext(X, cost, px + 5, py - 4 + bob, G.glow >= cost ? '#f2c14e' : '#e0584e');
-      if (pl.feat) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
+      if (pl.feat || (pl.spark && !met(pl.spark))) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
       X.fillStyle = '#b58ad6'; X.fillRect(px - 10, py + 6 + bob, 20, 1); ptext(X, BIOMES[pl.biome].name, px, py + 10 + bob, '#b58ad6');
     }
   }
@@ -192,7 +196,8 @@ function drawMini() {
   for (const pl of G.plots) {
     const x = pl.px * 8, y = pl.py * 8;
     if (pl.owned) { c.fillStyle = BIOMES[pl.biome].map; c.fillRect(x, y, 8, 8); const f = pl.feat; if (f) { c.fillStyle = f.k === 'wonder' ? (st('w_' + f.id) ? '#f2c14e' : '#e79ac0') : f.k === 'dungeon' ? '#6f4a9c' : f.k === 'shrine' ? (pl.solved ? '#4fb3bf' : '#fff') : (pl.looted ? '#8a5a3c' : '#f2c14e'); c.fillRect(x + 3, y + 3, 2, 2); } }
-    else if (canKindle(pl)) { c.fillStyle = '#3a2d55'; c.fillRect(x + 1, y + 1, 6, 6); if (pl.feat) { c.fillStyle = '#9be3e8'; c.fillRect(x + 3, y + 3, 2, 2); } }
+    else if (canKindle(pl)) { c.fillStyle = '#3a2d55'; c.fillRect(x + 1, y + 1, 6, 6); if (pl.feat || (pl.spark && !met(pl.spark))) { c.fillStyle = '#9be3e8'; c.fillRect(x + 3, y + 3, 2, 2); } }
+    else if (met('quill') && (pl.feat || (pl.spark && !met(pl.spark)))) { c.fillStyle = '#6f4a9c'; c.fillRect(x + 3, y + 3, 2, 2); }
   }
   if (Math.floor(G.time * 3) % 2) { c.fillStyle = '#fff'; c.fillRect(Math.floor(G.p.x / TS / PLOT * 8) - 1, Math.floor(G.p.y / TS / PLOT * 8) - 1, 2, 2); }
 }

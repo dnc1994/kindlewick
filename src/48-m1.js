@@ -37,12 +37,12 @@ function pagesHTML() {
 }
 // ---------- light network: production buildings in lamplight work 50% faster ----------
 const LIGHT_R = { hearth: 7, lamp: 5 }, WORKS = { craft: 1, garden: 1, delver: 1, wisp: 1 };
-function lightSources() { const s = []; for (const b of G.builds) { const r = LIGHT_R[b.k]; if (r) s.push([b.tx, b.ty, r]); } for (const id of awake()) { const e = G.wond && G.wond[id]; if (e) s.push([e.tx, e.ty, 9]); } return s; }
+function lightSources() { const s = []; for (const b of G.builds) { const r = LIGHT_R[b.k]; if (r) s.push([b.tx, b.ty, r + (b.k === 'lamp' && met('bell') ? 2 : 0)]); } for (const id of awake()) { const e = G.wond && G.wond[id]; if (e) s.push([e.tx, e.ty, 9]); } return s; }
 function isLit(tx, ty, src) { for (const [x, y, r] of src || lightSources()) if (Math.hypot(tx - x, ty - y) <= r + .5) return true; return false; }
 function relight() { const s = lightSources(); for (const b of G.builds) b.lit = isLit(b.tx, b.ty, s); }
 function m1Placed(k, tx, ty) { relight(); if (WORKS[BUILD[k].kind] && !isLit(tx, ty) && !st('hintLit')) { bump('hintLit'); toast('lantern', 0, 'Buildings in lamplight work 50% faster. Place a Lamp Post nearby.'); } }
 function drawLightRings(ox, oy, gtx, gty) { // while placing: show where the light reaches
-  const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, 5]);
+  const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, met('bell') ? 7 : 5]);
   X.fillStyle = '#f2c14e';
   for (const [x, y, r] of src) { const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
   if (WORKS[BUILD[G.placing].kind]) { const lit = isLit(gtx, gty, src); ptext(X, lit ? 'LIT +50%' : 'DARK', gtx * TS + 8 - ox, gty * TS - 8 - oy, lit ? '#f2c14e' : '#a79fb4'); }

@@ -39,12 +39,12 @@ const UI = {
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
-      if (WORKS[d.kind] && b.k !== 'hearth') h += b.lit ? `<p style="margin:0 0 6px;color:var(--gold)">In lamplight: working 50% faster.</p>` : `<p style="margin:0 0 6px;color:#9fa8d8">In the dark. Put a Lamp Post within 5 tiles for +50% speed.</p>`;
+      if (WORKS[d.kind] && b.k !== 'hearth') h += b.lit ? `<p style="margin:0 0 6px;color:var(--gold)">In lamplight: working ${Math.round((litBonus() - 1) * 100)}% faster.</p>` : `<p style="margin:0 0 6px;color:#9fa8d8">In the dark. Put a Lamp Post within 5 tiles for +50% speed.</p>`;
       if (d.kind === 'craft') {
         h += `<div id="qrow">${this.queueHTML(b)}</div>`;
         for (const rid of d.recipes) {
           const r = RECIPES[rid], o = r.out[0], nm = o === 'glow' ? r.out[1] + ' Glow' : ITEMS[o].n;
-          h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button></div>`;
+          h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button>${staffed(b.k) ? `<button data-act="order:${rid}" class="${b.order === rid ? 'on' : ''}" data-tip="Standing order: keep making this whenever there is spare material (always leaves 20 of each ingredient)">&infin;</button>` : ''}</div>`;
         }
       } else if (d.kind === 'garden') h += `<p>Growing <b>${ITEMS[GARDEN_CROP[plot.biome]].n}</b> in ${BIOMES[plot.biome].name} soil. Harvests itself.</p>`;
       else if (d.kind === 'delver') h += `<p>Digging in ${BIOMES[plot.biome].name}: ` + DELVER_YIELD[plot.biome].map(e => img(e[0], 's') + ITEMS[e[0]].n).join(', ') + `.</p>`;
@@ -59,14 +59,17 @@ const UI = {
       }
       if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
+    } else if (k === 'npc') {
+      const f = FOLK[this.arg.id]; title = `${f.n} <small style="font-size:16px;color:var(--dim)">${f.role}</small>`; h += npcHTML(this.arg);
     } else if (k === 'wonder') {
       title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
       title = 'Journal'; const tab = UI.tab || 'quests';
-      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
+      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['folk', 'Folk'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
       if (tab === 'quests') { h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join(''); }
       else if (tab === 'feats') h += featsHTML();
       else if (tab === 'pages') h += pagesHTML();
+      else if (tab === 'folk') h += folkHTML();
       else { h += `<div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
@@ -112,7 +115,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
-    case 'tab': UI.tab = x; break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;

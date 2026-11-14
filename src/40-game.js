@@ -17,7 +17,7 @@ function addItem(id, n, quiet) {
   UI.dirty = true;
 }
 function gainXP(n) {
-  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1);
+  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1) * (helped('quill') ? 1.3 : met('quill') ? 1.15 : 1);
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.sp++; p.hp = maxHP();
     if (!G.offline) { banner('LEVEL ' + p.lvl, '+1 skill point &middot; press K'); sfx('level'); burst(p.x, p.y - 8, ['#f2c14e', '#ffe9a6', '#9be3e8'], 24, 70); }
@@ -90,6 +90,7 @@ function openChest(map, e) {
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
   if (e.final) dunCleared(map, e);
   if (e.src !== 'room' && e.src !== 'cache') givePage();
+  if (e.src === 'boss' && t === 1) joinFolk('ashby', e.x, e.y + 12);
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
@@ -136,7 +137,7 @@ function findTarget(useMouse) {
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
   for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate') sc(o, o.x, o.y - 6); }
-  for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
+  for (const e of m.ents) if ((e.t === 'mob' || e.t === 'npc') && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
 }
@@ -156,6 +157,8 @@ function doAction(e) {
   else if (e.t === 'water') startFish(e);
   else if (e.t === 'build') UI.open('building', e);
   else if (e.t === 'wonder') UI.open('wonder', e);
+  else if (e.t === 'npc') UI.open('npc', e);
+  else if (e.t === 'cocoon') freeSpark(e);
   else if (e.t === 'pillar') { p.swing = .2; p.cd = .3; p.sa = Math.atan2(e.y - p.y, e.x - p.x); strike(e); }
   else if (e.t === 'chest') openChest(m, e);
   else if (e.t === 'portal') usePortal(e);
@@ -273,7 +276,7 @@ function updateEnts(dt) {
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); pickSfx(); addBlaze(.15); }
       else if (e.age > 180) kill(m, e);
-    } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
+    } else if (e.t === 'npc') { tickNpc(e, dt); } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
       e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
       if (Math.hypot(p.x - e.x, p.y - 5 - e.y) < 6) { hurt(e.dmg, e.x - e.vx, e.y - e.vy); kill(m, e); }
       else if (e.life <= 0 || solid(m, Math.floor(e.x / TS), Math.floor(e.y / TS), true)) { kill(m, e); burst(e.x, e.y, [e.col], 3, 30); }
@@ -289,11 +292,11 @@ function updateEnts(dt) {
 function tickBuilds(dt0, off) {
   const p = G.p, dawn = p.relics.dawn ? 2 : 1; if (off) relight();
   for (const b of G.builds) {
-    const dt = dt0 * (b.lit ? 1.5 : 1);
+    const dt = dt0 * (b.lit ? litBonus() : 1);
     const d = BUILD[b.k], plot = plotAt(b.tx, b.ty), vis = !off && G.map === G.over;
     if (d.kind === 'craft') {
-      if (!b.q.length) continue;
-      const r = RECIPES[b.q[0].r]; b.p += dt * (has('quick') ? 1.35 : 1) * (b.k === 'kiln' && p.relics.crown ? 2 : 1) * (st('w_forge') ? 1.5 : 1);
+      if (!b.q.length && !standing(b)) continue;
+      const r = RECIPES[b.q[0].r]; b.p += dt * (has('quick') ? 1.35 : 1) * (b.k === 'kiln' && p.relics.crown ? 2 : 1) * (st('w_forge') ? 1.5 : 1) * folkSpeed(b.k);
       if (vis && b.k !== 'workbench' && b.k !== 'market' && Math.random() < dt * 6) G.fx.push({ x: b.x + rnd(-3, 3), y: b.y - 14, vx: rnd(-4, 4), vy: -14, life: .9, col: pick(['#cfc6b8', '#9aa0a8']), g: 0, sz: 2 });
       while (b.q.length && b.p >= RECIPES[b.q[0].r].t) {
         const rc = RECIPES[b.q[0].r]; b.p -= rc.t;
@@ -305,8 +308,8 @@ function tickBuilds(dt0, off) {
       }
       void r;
     } else if (d.kind === 'garden') {
-      b.p += dt * (has('regrow') ? 1.4 : 1) * (st('w_lily') ? 2 : 1);
-      if (b.p >= 45) { b.p = 0; const n = rint(1, 2); addItem(GARDEN_CROP[plot.biome], n, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
+      b.p += dt * (has('regrow') ? 1.4 : 1) * (st('w_lily') ? 2 : 1) * (helped('juniper') ? 1.5 : 1);
+      if (b.p >= 45) { b.p = 0; const n = rint(1, 2) + (met('juniper') ? 1 : 0); addItem(GARDEN_CROP[plot.biome], n, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
     } else if (d.kind === 'delver') {
       b.p += dt * dawn;
       if (b.p >= 20) { b.p = 0; const it = wpick(DELVER_YIELD[plot.biome]); addItem(it, 1, true); if (vis) { float(b.x, b.y - 18, '+1', '#8fd06a'); burst(b.x, b.y - 2, ['#9aa0a8'], 3, 30); } }
@@ -357,7 +360,7 @@ function updateSpawns(dt) {
   }
 }
 // ---------- player verbs used by the UI ----------
-function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP()) { sfx('nope'); return; } G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
+function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP()) { sfx('nope'); return; } G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h + (helped('marrow') ? h : met('marrow') ? 1 : 0)); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
 function sell(id, n) { n = Math.min(n, count(id)); if (n <= 0) return; G.inv[id] -= n; addItem('glow', ITEMS[id].p * n); sfx('coin'); }
 function queue(b, rid, n) { const r = RECIPES[rid]; n = Math.min(n, 99); while (n > 0 && !canAfford(r.in, n)) n--; if (n <= 0) { sfx('nope'); return; } pay(r.in, n); const l = b.q[b.q.length - 1]; if (l && l.r === rid) l.n += n; else b.q.push({ r: rid, n }); sfx('tick'); }
 function unqueue(b, i) { const e = b.q[i]; if (!e) return; refund(RECIPES[e.r].in, e.n); b.q.splice(i, 1); if (i === 0) b.p = 0; sfx('tick'); }
@@ -407,7 +410,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt); tickFolk(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }

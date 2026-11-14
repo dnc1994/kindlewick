@@ -393,6 +393,10 @@ const BUILD = {
   wispnest: { n: 'Wisp Nest', d: 'A wisp moves in and gathers everything within 6 tiles, forever.', cost: { plank: 6, glass: 2, essence: 4 }, kind: 'wisp', req: 'wisp', light: 48 },
   delver: { n: 'Delver', d: 'Digs on its own. Yields depend on the land beneath it.', cost: { brick: 8, gear: 2, plank: 4 }, kind: 'delver', req: 'delve' },
   bridge: { n: 'Bridge', d: 'Place on water or lava to cross it. Place again to remove.', cost: { plank: 2 }, kind: 'bridge' },
+  fence: { n: 'Fence', d: 'Just a fence. Keeps nothing out, looks like home.', cost: { wood: 1 }, kind: 'deco' },
+  flowers: { n: 'Flower Pot', d: 'No purpose at all. Butterflies approve.', cost: { fiber: 2, berry: 1 }, kind: 'deco' },
+  bench: { n: 'Bench', d: 'For sitting, in principle.', cost: { plank: 3 }, kind: 'deco' },
+  banner: { n: 'Banner', d: 'Says: someone lives here.', cost: { plank: 1, cloth: 1 }, kind: 'deco' },
   path: { n: 'Stone Path', d: 'Walk 25% faster. Nothing grows on it.', cost: { stone: 1 }, kind: 'path' }
 };
 const GEAR = {
@@ -465,6 +469,7 @@ const QUESTS = [
   { t: 'Straight lines', d: 'Walk up to the Workbench, use it, and craft 4 Planks.', c: () => [st('c_plank'), 4], r: 20 },
   { t: 'Better tools', d: 'At the Workbench, upgrade to the Stone Pick.', c: () => [G.p.gear.pick, 1], r: 25 },
   { t: 'Push back the Gloom', d: 'Click the dark land beside yours to kindle a new plot.', c: () => [st('plots') - 1, 1], r: 30 },
+  { t: 'Not alone', d: 'Someone is lost in the Gloom near home. Kindle a plot marked ? and free whoever is there.', c: () => [st('folk'), 1], r: 60 },
   { t: 'Fire and clay', d: 'Build a Kiln.', c: () => [st('b_kiln'), 1], r: 30 },
   { t: 'Learn something', d: 'Level up, then press K and spend a skill point.', c: () => [st('spent'), 1], r: 30 },
   { t: 'Hot metal', d: 'Smelt 3 Iron Bars in the Kiln (Iron Ore + Coal). Iron veins need a Stone Pick.', c: () => [st('c_ironbar'), 3], r: 50 },
@@ -536,6 +541,7 @@ function genWorld() {
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
+  assignSparks();
   // organic plot shapes: every tile belongs to the plot found at a noise-warped position
   const S = G.seed, prot = (p, lx, ly) => (p.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) || (p.ring === 0 && lx >= 1 && lx <= 10 && ly >= 1 && ly <= 10);
   G.pidx = new Uint8Array(WORLD * WORLD);
@@ -581,7 +587,7 @@ function kindle(plot, loading) {
   plot.owned = true;
   if (!loading) { G.stats.plots = st('plots') + 1; plot.rev = 0; }
   for (let i = 0; i < (plot.ring === 0 ? 4 : 9); i++) spawnNode(plot);
-  spawnFeature(plot);
+  spawnFeature(plot); spawnCocoon(plot);
 }
 function shrineChestPos(f) { return f.type === 'L' ? [6, 10] : [6, 6]; }
 function spawnChest(plot) {
@@ -674,8 +680,8 @@ function newGame(seed, d) {
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
     for (const i of d.paths || []) if (G.over.tiles[i] === T_LAND || G.over.tiles[i] === T_GRASS) { G.over.path[i] = 1; G.over.tiles[i] = T_LAND; }
-    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0 }); }
-    G.over.ents = G.over.ents.filter(e => !e.dead);
+    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null }); }
+    G.over.ents = G.over.ents.filter(e => !e.dead); spawnFolk();
   } else {
     addBuild('hearth', 42, 42);
     [['tree', 38, 39], ['tree', 39, 38], ['tree', 46, 40], ['tree', 47, 45], ['tree', 37, 45], ['rock', 45, 38], ['rock', 39, 46], ['rock', 46, 46], ['bush', 44, 46], ['reeds', 38, 42]].forEach(([k, x, y]) => { put(G.over, { t: 'node', k, hp: NODES[k].hp, plot: 24, hit: 0 }, x, y); G.plots[24].n++; });
@@ -689,7 +695,7 @@ function save() {
   const d = {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
-    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p })),
+    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order })),
     p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
@@ -716,7 +722,7 @@ function addItem(id, n, quiet) {
   UI.dirty = true;
 }
 function gainXP(n) {
-  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1);
+  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1) * (helped('quill') ? 1.3 : met('quill') ? 1.15 : 1);
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.sp++; p.hp = maxHP();
     if (!G.offline) { banner('LEVEL ' + p.lvl, '+1 skill point &middot; press K'); sfx('level'); burst(p.x, p.y - 8, ['#f2c14e', '#ffe9a6', '#9be3e8'], 24, 70); }
@@ -789,6 +795,7 @@ function openChest(map, e) {
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
   if (e.final) dunCleared(map, e);
   if (e.src !== 'room' && e.src !== 'cache') givePage();
+  if (e.src === 'boss' && t === 1) joinFolk('ashby', e.x, e.y + 12);
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
@@ -835,7 +842,7 @@ function findTarget(useMouse) {
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
   for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate') sc(o, o.x, o.y - 6); }
-  for (const e of m.ents) if (e.t === 'mob' && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
+  for (const e of m.ents) if ((e.t === 'mob' || e.t === 'npc') && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
 }
@@ -855,6 +862,8 @@ function doAction(e) {
   else if (e.t === 'water') startFish(e);
   else if (e.t === 'build') UI.open('building', e);
   else if (e.t === 'wonder') UI.open('wonder', e);
+  else if (e.t === 'npc') UI.open('npc', e);
+  else if (e.t === 'cocoon') freeSpark(e);
   else if (e.t === 'pillar') { p.swing = .2; p.cd = .3; p.sa = Math.atan2(e.y - p.y, e.x - p.x); strike(e); }
   else if (e.t === 'chest') openChest(m, e);
   else if (e.t === 'portal') usePortal(e);
@@ -972,7 +981,7 @@ function updateEnts(dt) {
       e.x += e.vx * dt; e.y += e.vy * dt;
       if (e.age > .35 && d < 7) { kill(m, e); addItem(e.item, e.n); pickSfx(); addBlaze(.15); }
       else if (e.age > 180) kill(m, e);
-    } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
+    } else if (e.t === 'npc') { tickNpc(e, dt); } else if (e.t === 'pproj') { tickPProj(e, dt, m); } else if (e.t === 'proj') {
       e.x += e.vx * dt; e.y += e.vy * dt; e.life -= dt;
       if (Math.hypot(p.x - e.x, p.y - 5 - e.y) < 6) { hurt(e.dmg, e.x - e.vx, e.y - e.vy); kill(m, e); }
       else if (e.life <= 0 || solid(m, Math.floor(e.x / TS), Math.floor(e.y / TS), true)) { kill(m, e); burst(e.x, e.y, [e.col], 3, 30); }
@@ -988,11 +997,11 @@ function updateEnts(dt) {
 function tickBuilds(dt0, off) {
   const p = G.p, dawn = p.relics.dawn ? 2 : 1; if (off) relight();
   for (const b of G.builds) {
-    const dt = dt0 * (b.lit ? 1.5 : 1);
+    const dt = dt0 * (b.lit ? litBonus() : 1);
     const d = BUILD[b.k], plot = plotAt(b.tx, b.ty), vis = !off && G.map === G.over;
     if (d.kind === 'craft') {
-      if (!b.q.length) continue;
-      const r = RECIPES[b.q[0].r]; b.p += dt * (has('quick') ? 1.35 : 1) * (b.k === 'kiln' && p.relics.crown ? 2 : 1) * (st('w_forge') ? 1.5 : 1);
+      if (!b.q.length && !standing(b)) continue;
+      const r = RECIPES[b.q[0].r]; b.p += dt * (has('quick') ? 1.35 : 1) * (b.k === 'kiln' && p.relics.crown ? 2 : 1) * (st('w_forge') ? 1.5 : 1) * folkSpeed(b.k);
       if (vis && b.k !== 'workbench' && b.k !== 'market' && Math.random() < dt * 6) G.fx.push({ x: b.x + rnd(-3, 3), y: b.y - 14, vx: rnd(-4, 4), vy: -14, life: .9, col: pick(['#cfc6b8', '#9aa0a8']), g: 0, sz: 2 });
       while (b.q.length && b.p >= RECIPES[b.q[0].r].t) {
         const rc = RECIPES[b.q[0].r]; b.p -= rc.t;
@@ -1004,8 +1013,8 @@ function tickBuilds(dt0, off) {
       }
       void r;
     } else if (d.kind === 'garden') {
-      b.p += dt * (has('regrow') ? 1.4 : 1) * (st('w_lily') ? 2 : 1);
-      if (b.p >= 45) { b.p = 0; const n = rint(1, 2); addItem(GARDEN_CROP[plot.biome], n, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
+      b.p += dt * (has('regrow') ? 1.4 : 1) * (st('w_lily') ? 2 : 1) * (helped('juniper') ? 1.5 : 1);
+      if (b.p >= 45) { b.p = 0; const n = rint(1, 2) + (met('juniper') ? 1 : 0); addItem(GARDEN_CROP[plot.biome], n, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
     } else if (d.kind === 'delver') {
       b.p += dt * dawn;
       if (b.p >= 20) { b.p = 0; const it = wpick(DELVER_YIELD[plot.biome]); addItem(it, 1, true); if (vis) { float(b.x, b.y - 18, '+1', '#8fd06a'); burst(b.x, b.y - 2, ['#9aa0a8'], 3, 30); } }
@@ -1056,7 +1065,7 @@ function updateSpawns(dt) {
   }
 }
 // ---------- player verbs used by the UI ----------
-function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP()) { sfx('nope'); return; } G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
+function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP()) { sfx('nope'); return; } G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h + (helped('marrow') ? h : met('marrow') ? 1 : 0)); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
 function sell(id, n) { n = Math.min(n, count(id)); if (n <= 0) return; G.inv[id] -= n; addItem('glow', ITEMS[id].p * n); sfx('coin'); }
 function queue(b, rid, n) { const r = RECIPES[rid]; n = Math.min(n, 99); while (n > 0 && !canAfford(r.in, n)) n--; if (n <= 0) { sfx('nope'); return; } pay(r.in, n); const l = b.q[b.q.length - 1]; if (l && l.r === rid) l.n += n; else b.q.push({ r: rid, n }); sfx('tick'); }
 function unqueue(b, i) { const e = b.q[i]; if (!e) return; refund(RECIPES[e.r].in, e.n); b.q.splice(i, 1); if (i === 0) b.p = 0; sfx('tick'); }
@@ -1106,7 +1115,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt); tickFolk(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
@@ -1364,7 +1373,7 @@ function shade(c) { let f = _sh.get(c); if (f) return f; f = cv(c.width, c.heigh
 function wake(e) {
   const w = WONDERS[e.id]; if (st('w_' + e.id) || !canAfford(w.cost)) { sfx('nope'); return; }
   pay(w.cost); bump('w_' + e.id); bump('wonders'); G.wakeFx = { x: e.x, y: e.y - 24, t: 0 }; G.shake = .7; G.freeze = .12;
-  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); say(STORY.wonder[e.id]); relight(); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
+  banner(w.n.toUpperCase() + ' AWAKENS', w.bless); say(STORY.wonder[e.id]); relight(); if (e.id === 'elder') joinFolk('juniper', e.x, e.y + 14); sfx('level'); sfx('kindle'); sfx('blaze'); gainXP(120); UI.close();
   burst(e.x, e.y - 24, ['#f2c14e', '#ffe9a6', '#ffffff', '#e79ac0', '#9be3e8'], 90, 180);
 }
 function travel(id) {
@@ -1718,12 +1727,12 @@ function pagesHTML() {
 }
 // ---------- light network: production buildings in lamplight work 50% faster ----------
 const LIGHT_R = { hearth: 7, lamp: 5 }, WORKS = { craft: 1, garden: 1, delver: 1, wisp: 1 };
-function lightSources() { const s = []; for (const b of G.builds) { const r = LIGHT_R[b.k]; if (r) s.push([b.tx, b.ty, r]); } for (const id of awake()) { const e = G.wond && G.wond[id]; if (e) s.push([e.tx, e.ty, 9]); } return s; }
+function lightSources() { const s = []; for (const b of G.builds) { const r = LIGHT_R[b.k]; if (r) s.push([b.tx, b.ty, r + (b.k === 'lamp' && met('bell') ? 2 : 0)]); } for (const id of awake()) { const e = G.wond && G.wond[id]; if (e) s.push([e.tx, e.ty, 9]); } return s; }
 function isLit(tx, ty, src) { for (const [x, y, r] of src || lightSources()) if (Math.hypot(tx - x, ty - y) <= r + .5) return true; return false; }
 function relight() { const s = lightSources(); for (const b of G.builds) b.lit = isLit(b.tx, b.ty, s); }
 function m1Placed(k, tx, ty) { relight(); if (WORKS[BUILD[k].kind] && !isLit(tx, ty) && !st('hintLit')) { bump('hintLit'); toast('lantern', 0, 'Buildings in lamplight work 50% faster. Place a Lamp Post nearby.'); } }
 function drawLightRings(ox, oy, gtx, gty) { // while placing: show where the light reaches
-  const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, 5]);
+  const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, met('bell') ? 7 : 5]);
   X.fillStyle = '#f2c14e';
   for (const [x, y, r] of src) { const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
   if (WORKS[BUILD[G.placing].kind]) { const lit = isLit(gtx, gty, src); ptext(X, lit ? 'LIT +50%' : 'DARK', gtx * TS + 8 - ox, gty * TS - 8 - oy, lit ? '#f2c14e' : '#a79fb4'); }
@@ -1815,6 +1824,112 @@ function tickM1(dt) {
 }
 FEATS.push(['arsenal', 'Armoury', 'Own all four weapons', () => [st('weapons') + 1, 4], 300, 1], ['pages', 'Reader', 'Find 6 wax pages', () => [st('pages'), 6], 200], ['pages2', 'The Whole Letter', 'Find all 12 wax pages', () => [st('pages'), 12], 1000, 1], ['hop', 'Puddle Jumper', 'Dash across water 10 times', () => [st('hops'), 10], 80]);
 
+// ---- 49-folk.js
+// Villagers ("Sparks"): lost folk you free, who move in, change how the base works and have something to say.
+// stats: v_<id> = 1 once they have joined, 2 once their request is done.
+const FOLK = {
+  tallow: { n: 'Tallow', role: 'Carpenter', c: ['#d9a066', '#8a5a3c'], home: 'workbench', perk: 'Workbenches take standing orders (the &infin; button): they keep crafting on their own.', ask: { plank: 30, rope: 10 }, perk2: 'Workbenches are 25% faster.', hint: 'Lost somewhere in the lands next to home.',
+    say: ['I forgot my own name for a while. Then I saw a workbench and it came back. Funny, that.', 'Listen. Hammers. That is what a place sounds like when it is being remembered.', 'I measured the whole valley this morning. It is all still here. Imagine.'], thanks: 'Those planks will be a roof by winter. You will see.' },
+  marrow: { n: 'Marrow', role: 'Cook', c: ['#e79ac0', '#b56a94'], home: 'hearth', perk: 'The Hearth takes standing orders, and food restores 1 extra heart.', ask: { berry: 30, fish: 8 }, perk2: 'Food restores twice as much.', hint: 'Lost somewhere in the lands next to home.',
+    say: ['You look thin. You are a candle, I know, but still.', 'People come back for two things: light and soup. You handle the first.', 'The pot has not been empty in a week. That is how you know a place is real.'], thanks: 'Sit. Eat. No, I know you cannot. Sit anyway.' },
+  ashby: { n: 'Ashby', role: 'Smith', c: ['#9aa0a8', '#6b6f7a'], home: 'kiln', perk: 'Kilns take standing orders: they keep firing on their own.', ask: { ironbar: 15, coal: 20 }, perk2: 'Kilns are 25% faster.', hint: 'Something in the Root Hollow is holding on to someone.',
+    say: ['The dark down there was warm, at least. I do not recommend it.', 'A forge wants company. So do I, though I would not say so.', 'I made a nail today that I am genuinely proud of.'], thanks: 'Good iron. I will not waste it.' },
+  juniper: { n: 'Juniper', role: 'Gardener', c: ['#7fb860', '#4f8f4a'], home: 'garden', perk: 'Every garden harvest gives 1 extra.', ask: { fiber: 40, glowcap: 10 }, perk2: 'Gardens grow 50% faster.', hint: 'Asleep wherever the Elderbough sleeps.',
+    say: ['I slept in the roots. The tree kept me. I think it thought I was a seed.', 'Things want to grow. Mostly you just have to stop forgetting to look.', 'There are bees again. I did not order bees. I am delighted.'], thanks: 'I will plant these where the light lands in the morning.' },
+  pip: { n: 'Pip', role: 'Peddler', c: ['#f2c14e', '#e58b3a'], home: 'market', perk: 'Sells goods for Glow, restocked every morning. Market Stalls take standing orders.', ask: { goldbar: 5 }, perk2: 'Prices are 20% lower and the stock is bigger.', hint: 'Lost in the middle lands.',
+    say: ['I had a whole cart once. I have a pocket now. We rebuild!', 'Buy something. Or do not. But look, at least. Looking is free.', 'Business is good. I have started making up prices I can be proud of.'], thanks: 'Capital! In both senses.' },
+  wren: { n: 'Wren', role: 'Fisher', c: ['#5aa9e6', '#3a6ea5'], home: 'hearth', perk: 'Catches a fish for you about once a minute.', ask: { rope: 12, plank: 10 }, perk2: 'Catches twice as often, and sometimes a Sunfish.', hint: 'Lost in the middle lands.',
+    say: ['I was following the river home. Then there was no river. Then no home.', 'Fish do not forget a place. They just wait for it to come back.', 'Caught one this morning older than both of us. Put it back. Felt right.'], thanks: 'A proper line at last. Watch this.' },
+  bell: { n: 'Old Bell', role: 'Lamplighter', c: ['#f4ecd8', '#cfc6b8'], home: 'lamp', perk: 'Lamp Posts reach 2 tiles further.', ask: { glass: 10, coal: 30 }, perk2: 'Lamplight speeds work by 75% instead of 50%.', hint: 'Lost in the far lands.',
+    say: ['I lit every lamp on the far road for forty years. Nobody told me they had gone out.', 'A lamp is a small thing. Put enough of them together and it is called a town.', 'I can see the next lamp from each lamp again. That is all I ever wanted.'], thanks: 'Clean glass. You would be amazed what a difference it makes.' },
+  quill: { n: 'Quill', role: 'Scholar', c: ['#b58ad6', '#6f4a9c'], home: 'hearth', perk: '+15% experience, and the map shows what hides in the Gloom.', ask: { essence: 20, crystal: 5 }, perk2: '+30% experience, and a skill point as thanks.', hint: 'Lost in the far lands.',
+    say: ['I wrote everything down so it would not be lost. Then I lost the book. Humbling.', 'I am starting a new book. Chapter one: a candle walks into the dark.', 'The maps are filling in. I keep having to add paper.'], thanks: 'Ink! Real ink. Stand back, I have a great deal to say.' }
+};
+SPR.fence = mk(['.kk....kk....kk.', 'ktnk..ktnk..ktnk', 'ktnkkkktnkkkktnk', 'ktnttttnnttttnnk', 'ktnkkkktnkkkktnk', 'ktnk..ktnk..ktnk', 'ktnkkkktnkkkktnk', 'ktnttttnnttttnnk', 'ktnkkkktnkkkktnk', 'ktnk..ktnk..ktnk', '.kk....kk....kk.']);
+SPR.flowers = mk(['..km...ky...', '.kmwmkkywyk.', '..kmkgkkyk..', '...kgkgkgk..', '..kkkgkgkkk.', '.knnnnnnnnnk', '.knttttttnk.', '..knttttnk..', '..knnnnnnk..', '...kkkkkk...']);
+SPR.bench = mk(['kkkkkkkkkkkkkkkk', 'kttttttttttttttk', 'knnnnnnnnnnnnnnk', 'kkkkkkkkkkkkkkkk', '.kttttttttttttk.', '.kkkkkkkkkkkkkk.', '.knk........knk.', '.knk........knk.', '.kkk........kkk.']);
+SPR.banner = mk(['.kk.......', 'kyykkkkkk.', 'knkrrrrrrk', 'knkrrwwrrk', 'knkrwyywrk', 'knkrrwwrrk', 'knkrrrrrrk', 'knkrrkkrrk', 'knkrk..krk', 'knkk....kk', 'knk.......', 'knk.......', 'knk.......', 'knk.......', 'knk.......', 'knk.......', 'kkk.......']);
+const STAFF = { workbench: 'tallow', kiln: 'ashby', hearth: 'marrow', market: 'pip' };
+const FOLK_ROWS = ['...kkkk...', '..khhhhk..', '.khhhhhhk.', '.khwwwwhk.', '.khwkwkhk.', '.khwwwwhk.', '..khhhhk..', '.kHhhhhHk.', '.kHhyfhHk.', '.kHhhhhHk.', '..kHHHHk..', '..kn..nk..', '..kk..kk..'];
+SPR.folk = {}; for (const id in FOLK) SPR.folk[id] = mk(FOLK_ROWS, { h: FOLK[id].c[0], H: FOLK[id].c[1] });
+SPR.cocoon = mk(FOLK_ROWS, { h: 'P', H: 'V', w: 'K', y: 'p', f: 'p', n: 'V' });
+const met = id => st('v_' + id) > 0, helped = id => st('v_' + id) > 1;
+const staffed = k => STAFF[k] && met(STAFF[k]);
+const litBonus = () => helped('bell') ? 1.75 : 1.5;
+const folkSpeed = k => (k === 'workbench' && helped('tallow')) || (k === 'kiln' && helped('ashby')) ? 1.25 : 1;
+function assignSparks() { // called from genWorld, after features and wonders are placed
+  const r = mulberry(G.seed ^ 0xf01c), give = (ring, ids) => { const c = shuffle(G.plots.filter(p => p.ring === ring && !p.feat && !p.spark), r); ids.forEach((id, i) => { if (c[i]) c[i].spark = id; }); };
+  give(1, ['tallow', 'marrow']); give(2, ['pip', 'wren']); give(3, ['bell', 'quill']);
+}
+function spawnCocoon(plot) {
+  if (!plot.spark || met(plot.spark)) return; const m = G.over, cx = Math.floor(plot.cx), cy = Math.floor(plot.cy);
+  for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const tx = cx + i, ty = cy + j, k = ty * WORLD + tx;
+    if (plotAt(tx, ty) === plot && (m.tiles[k] === T_LAND || m.tiles[k] === T_GRASS) && !m.occ[k]) { put(m, { t: 'cocoon', id: plot.spark, plot: plot.i }, tx, ty); return; }
+  }
+}
+function folkHome(id, i) {
+  const b = G.builds.find(b => b.k === FOLK[id].home) || G.builds[0], a = (i || 0) * 1.3 + 1;
+  return b.k === 'hearth' ? { x: b.x + Math.cos(a) * 26, y: b.y + 18 + Math.sin(a) * 10 } : { x: b.x + 12, y: b.y + 12 };
+}
+function spawnNpc(id) { const i = Object.keys(FOLK).indexOf(id), h = folkHome(id, i); G.over.ents.push({ t: 'npc', id, x: h.x, y: h.y, i, tm: rnd(6), wt: 0, face: 1, gx: h.x, gy: h.y }); }
+function spawnFolk() { for (const id in FOLK) if (met(id)) spawnNpc(id); }
+function joinFolk(id, x, y) {
+  if (met(id)) return; const f = FOLK[id]; bump('v_' + id); bump('folk');
+  banner(f.n.toUpperCase() + ' JOINS YOU', f.role + ' &middot; find them near the Hearth'); say(f.n + ': “' + f.say[0] + '”'); sfx('level'); gainXP(40); relight();
+  if (x !== undefined) burst(x, y - 6, ['#f2c14e', '#ffe9a6', '#b58ad6', '#ffffff'], 40, 110);
+  spawnNpc(id); if (G.map === G.over && x !== undefined) { const n = G.over.ents[G.over.ents.length - 1]; n.x = x; n.y = y + 4; }
+}
+function freeSpark(e) { kill(G.over, e); G.shake = .3; joinFolk(e.id, e.x, e.y); }
+function tickNpc(e, dt) {
+  const p = G.p, m = G.over; e.tm += dt; e.wt -= dt;
+  if (Math.hypot(p.x - e.x, p.y - e.y) < 30) { e.face = p.x > e.x ? 1 : -1; e.mv = 0; return; }
+  if (e.wt <= 0) { e.wt = rnd(2, 6); const h = folkHome(e.id, e.i); e.gx = h.x + rnd(-16, 16); e.gy = h.y + rnd(-10, 10); if (Math.hypot(h.x - e.x, h.y - e.y) > 400) { e.x = h.x; e.y = h.y; } }
+  const dx = e.gx - e.x, dy = e.gy - e.y, d = Math.hypot(dx, dy); e.mv = d > 3 ? 1 : 0;
+  if (e.mv) { const s = (d > 80 ? 46 : 20) * dt; moveEnt(e, dx / d * s, dy / d * s, m, 3); if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1; }
+}
+function drawNpc(e, sx, sy, t) {
+  let s = SPR.folk[e.id]; if (e.face < 0) s = flip(s); X.drawImage(SPR.shadow[1], sx - 6, sy - 2);
+  X.drawImage(s, sx - 5, sy + 2 - 13 - (e.mv && Math.floor(e.tm * 8) % 2 ? 1 : 0));
+  if (!helped(e.id) && canAfford(FOLK[e.id].ask) && Math.floor(t * 2) % 2) ptext(X, '!', sx, sy - 20, '#f2c14e');
+}
+// ---------- standing orders: a staffed workshop keeps one recipe going, leaving 20 of each ingredient ----------
+function standing(b) {
+  if (!b.order || !staffed(b.k)) return false; const r = RECIPES[b.order];
+  for (const k in r.in) if (count(k) < r.in[k] + 20) return false;
+  pay(r.in); b.q.push({ r: b.order, n: 1 }); return true;
+}
+function setOrder(b, rid) { b.order = b.order === rid ? null : rid; sfx('tick'); }
+// ---------- Pip's shop ----------
+const SHOP_POOL = ['ironbar', 'glass', 'cloth', 'gear', 'rope', 'brick', 'coal', 'jam', 'goldbar', 'lens', 'crystal', 'essence', 'stew', 'glowstone', 'obsidian'];
+function shopStock() { const r = mulberry(G.seed + G.day * 7919), n = helped('pip') ? 6 : 4, tier = st('plots') > 24 ? 15 : st('plots') > 10 ? 12 : 8; return shuffle(SHOP_POOL.slice(0, tier), r).slice(0, n); }
+const shopPrice = it => Math.ceil(ITEMS[it].p * 3 * (helped('pip') ? .8 : 1));
+function buyItem(it, n) { const c = shopPrice(it) * n; if (G.glow < c) { sfx('nope'); return; } G.glow -= c; addItem(it, n); sfx('coin'); }
+// ---------- requests ----------
+function giveAsk(id) {
+  const f = FOLK[id]; if (!met(id) || helped(id) || !canAfford(f.ask)) { sfx('nope'); return; }
+  pay(f.ask); G.stats['v_' + id] = 2; bump('helped'); if (id === 'quill') G.p.sp++; sfx('level'); gainXP(80); relight();
+  banner(f.n.toUpperCase() + ' IS GRATEFUL', f.perk2); say(f.n + ': “' + f.thanks + '”');
+}
+function npcHTML(e) {
+  const f = FOLK[e.id], line = helped(e.id) && Math.random() < .35 ? f.thanks : f.say[st('plots') < 10 ? 0 : st('plots') < 25 ? 1 : 2];
+  let h = `<div class="row"><img class="ic" style="width:60px;height:78px" src="${urlOf(SPR.folk[e.id])}"><div class="g"><i>“${line}”</i></div></div>`;
+  h += `<p><b>While ${f.n} is here:</b> ${f.perk}</p>`;
+  if (helped(e.id)) h += `<p><b style="color:var(--gold)">Thanks to your help:</b> ${f.perk2}</p>`;
+  else h += `<div class="row"><div class="g"><b>${f.n} asks for</b><br>${costHTML(f.ask)}<br><small>In return: ${f.perk2}</small></div><button data-act="give:${e.id}" ${canAfford(f.ask) ? '' : 'disabled'}>Give</button></div>`;
+  if (e.id === 'pip') { h += `<hr><b>Today's stock</b> <small>changes each morning</small>`; for (const it of shopStock()) { const pr = shopPrice(it); h += `<div class="row">${img(it, 'b')}<div class="g"><b>${ITEMS[it].n}</b> <small>have ${count(it)}</small><br><span class="cost ${G.glow < pr ? 'no' : ''}">${img('glow', 's')}${pr}</span></div><button data-act="buy:${it}:1" ${G.glow >= pr ? '' : 'disabled'}>Buy 1</button><button data-act="buy:${it}:5" ${G.glow >= pr * 5 ? '' : 'disabled'}>Buy 5</button></div>`; } }
+  return h;
+}
+function folkHTML() {
+  const n = Object.keys(FOLK).filter(met).length; let h = `<p class="dim" style="margin:6px 0">${n}/8 have come home. Lost folk wait in the Gloom, marked ? before you kindle their land.</p>`;
+  for (const id in FOLK) { const f = FOLK[id]; h += met(id) ? `<div class="row"><img class="ic" style="width:30px;height:39px" src="${urlOf(SPR.folk[id])}"><div class="g"><b>${f.n}</b> <small>${f.role}</small><br><small>${f.perk}${helped(id) ? ' ' + f.perk2 : ''}</small></div><span class="cost" style="color:${helped(id) ? 'var(--green)' : 'var(--dim)'}">${helped(id) ? '&#10003; helped' : 'has a request'}</span></div>` : `<div class="row"><img class="ic" style="width:30px;height:39px" src="${urlOf(SPR.cocoon)}"><div class="g"><b class="dim">???</b><br><small>${f.hint}</small></div></div>`; }
+  return h;
+}
+function tickFolk(dt) {
+  if (met('wren')) { G.wrenT = (G.wrenT === undefined ? 40 : G.wrenT) - dt; if (G.wrenT <= 0) { G.wrenT = helped('wren') ? 30 : 60; const it = helped('wren') && Math.random() < .06 ? 'sunfish' : 'fish'; addItem(it, 1, true); const n = G.map === G.over && G.over.ents.find(e => e.t === 'npc' && e.id === 'wren'); if (n) float(n.x, n.y - 20, '+1 ' + ITEMS[it].n, '#9be3e8'); } }
+}
+FEATS.push(['folk1', 'Not Alone', 'Bring a lost Spark home', () => [st('folk'), 1], 80], ['folk4', 'Neighbours', 'Bring 4 Sparks home', () => [st('folk'), 4], 300, 1], ['folk8', 'A Town', 'Bring all 8 Sparks home', () => [st('folk'), 8], 1500, 1], ['help4', 'Good Neighbour', 'Fulfil 4 requests', () => [st('helped'), 4], 400, 1]);
+
 // ---- 50-render.js
 // Rendering: tiles, entities, lighting, minimap.
 let C, X, LC, LX, VW = 400, VH = 225, SCALE = 3, fogPat = null;
@@ -1829,6 +1944,8 @@ function sprBase(e) { // sprite + whether it is "lit"
   switch (e.t) {
     case 'node': return SPR[e.k];
     case 'water': return null;
+    case 'npc': return SPR.folk[e.id];
+    case 'cocoon': return SPR.cocoon;
     case 'wonder': return SPR.wonder[e.id][st('w_' + e.id) ? 1 : 0];
     case 'build': return SPR[e.k];
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
@@ -1853,6 +1970,7 @@ function drawEnt(e, ox, oy, t) {
     X.drawImage(ic, sx - 4, Math.round(sy - 8 - e.z - (e.z === 0 ? Math.sin(t * 5 + e.x) * 1.2 : 0))); return;
   }
   if (e.t === 'pproj') { drawPProj(e, sx, sy); return; }
+  if (e.t === 'npc') { drawNpc(e, sx, sy, t); return; }
   if (e.t === 'proj') { X.fillStyle = e.col; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#fff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
   if (e === G.p) {
     const p = e; if (p.inv > 0 && Math.floor(t * 14) % 2) return;
@@ -1889,7 +2007,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -1982,6 +2100,7 @@ function render(dt) {
       else if (e.t === 'portal') L(e.x, e.y - 6, 32); else if (e.t === 'proj') L(e.x, e.y, 16); else if (e.t === 'drop' && e.item === 'glow') L(e.x, e.y - 4, 16);
       else if (e.t === 'mob' && e.boss) L(e.x, e.y - 8, 40);
       else if (e.t === 'wonder' && st('w_' + e.id)) L(e.x, e.y - 30, 120);
+      else if (e.t === 'npc') L(e.x, e.y - 6, 32); else if (e.t === 'cocoon') L(e.x, e.y - 6, 16);
     }
     X.drawImage(LC, 0, 0);
   }
@@ -1989,7 +2108,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -1998,7 +2117,7 @@ function render(dt) {
       const hov = G.hoverPlot === pl, bob = Math.round(Math.sin(t * 2 + pl.i) * 2);
       if (hov) { X.fillStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (plotAt(tx, ty) !== pl) continue; const sx = tx * TS - ox, sy = ty * TS - oy; if (plotAt(tx, ty - 1) !== pl) X.fillRect(sx, sy, 16, 1); if (plotAt(tx, ty + 1) !== pl) X.fillRect(sx, sy + 15, 16, 1); if (plotAt(tx - 1, ty) !== pl) X.fillRect(sx, sy, 1, 16); if (plotAt(tx + 1, ty) !== pl) X.fillRect(sx + 15, sy, 1, 16); } ptext(X, G.armPlot === pl && t - G.armT < 4 ? 'CLICK AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
       X.drawImage(ICON.glow, px - 4 - (('' + cost).length * 2 + 3), py - 6 + bob); ptext(X, cost, px + 5, py - 4 + bob, G.glow >= cost ? '#f2c14e' : '#e0584e');
-      if (pl.feat) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
+      if (pl.feat || (pl.spark && !met(pl.spark))) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
       X.fillStyle = '#b58ad6'; X.fillRect(px - 10, py + 6 + bob, 20, 1); ptext(X, BIOMES[pl.biome].name, px, py + 10 + bob, '#b58ad6');
     }
   }
@@ -2010,7 +2129,8 @@ function drawMini() {
   for (const pl of G.plots) {
     const x = pl.px * 8, y = pl.py * 8;
     if (pl.owned) { c.fillStyle = BIOMES[pl.biome].map; c.fillRect(x, y, 8, 8); const f = pl.feat; if (f) { c.fillStyle = f.k === 'wonder' ? (st('w_' + f.id) ? '#f2c14e' : '#e79ac0') : f.k === 'dungeon' ? '#6f4a9c' : f.k === 'shrine' ? (pl.solved ? '#4fb3bf' : '#fff') : (pl.looted ? '#8a5a3c' : '#f2c14e'); c.fillRect(x + 3, y + 3, 2, 2); } }
-    else if (canKindle(pl)) { c.fillStyle = '#3a2d55'; c.fillRect(x + 1, y + 1, 6, 6); if (pl.feat) { c.fillStyle = '#9be3e8'; c.fillRect(x + 3, y + 3, 2, 2); } }
+    else if (canKindle(pl)) { c.fillStyle = '#3a2d55'; c.fillRect(x + 1, y + 1, 6, 6); if (pl.feat || (pl.spark && !met(pl.spark))) { c.fillStyle = '#9be3e8'; c.fillRect(x + 3, y + 3, 2, 2); } }
+    else if (met('quill') && (pl.feat || (pl.spark && !met(pl.spark)))) { c.fillStyle = '#6f4a9c'; c.fillRect(x + 3, y + 3, 2, 2); }
   }
   if (Math.floor(G.time * 3) % 2) { c.fillStyle = '#fff'; c.fillRect(Math.floor(G.p.x / TS / PLOT * 8) - 1, Math.floor(G.p.y / TS / PLOT * 8) - 1, 2, 2); }
 }
@@ -2057,12 +2177,12 @@ const UI = {
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
-      if (WORKS[d.kind] && b.k !== 'hearth') h += b.lit ? `<p style="margin:0 0 6px;color:var(--gold)">In lamplight: working 50% faster.</p>` : `<p style="margin:0 0 6px;color:#9fa8d8">In the dark. Put a Lamp Post within 5 tiles for +50% speed.</p>`;
+      if (WORKS[d.kind] && b.k !== 'hearth') h += b.lit ? `<p style="margin:0 0 6px;color:var(--gold)">In lamplight: working ${Math.round((litBonus() - 1) * 100)}% faster.</p>` : `<p style="margin:0 0 6px;color:#9fa8d8">In the dark. Put a Lamp Post within 5 tiles for +50% speed.</p>`;
       if (d.kind === 'craft') {
         h += `<div id="qrow">${this.queueHTML(b)}</div>`;
         for (const rid of d.recipes) {
           const r = RECIPES[rid], o = r.out[0], nm = o === 'glow' ? r.out[1] + ' Glow' : ITEMS[o].n;
-          h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button></div>`;
+          h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button>${staffed(b.k) ? `<button data-act="order:${rid}" class="${b.order === rid ? 'on' : ''}" data-tip="Standing order: keep making this whenever there is spare material (always leaves 20 of each ingredient)">&infin;</button>` : ''}</div>`;
         }
       } else if (d.kind === 'garden') h += `<p>Growing <b>${ITEMS[GARDEN_CROP[plot.biome]].n}</b> in ${BIOMES[plot.biome].name} soil. Harvests itself.</p>`;
       else if (d.kind === 'delver') h += `<p>Digging in ${BIOMES[plot.biome].name}: ` + DELVER_YIELD[plot.biome].map(e => img(e[0], 's') + ITEMS[e[0]].n).join(', ') + `.</p>`;
@@ -2077,14 +2197,17 @@ const UI = {
       }
       if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
+    } else if (k === 'npc') {
+      const f = FOLK[this.arg.id]; title = `${f.n} <small style="font-size:16px;color:var(--dim)">${f.role}</small>`; h += npcHTML(this.arg);
     } else if (k === 'wonder') {
       title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
       title = 'Journal'; const tab = UI.tab || 'quests';
-      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
+      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['folk', 'Folk'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
       if (tab === 'quests') { h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join(''); }
       else if (tab === 'feats') h += featsHTML();
       else if (tab === 'pages') h += pagesHTML();
+      else if (tab === 'folk') h += folkHTML();
       else { h += `<div class="keys"><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
@@ -2130,7 +2253,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
-    case 'tab': UI.tab = x; break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;

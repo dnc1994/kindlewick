@@ -1,0 +1,25 @@
+export default async (page, shot) => {
+  await page.click('#tnew'); await page.waitForTimeout(1800);
+  const ev = (f, a) => page.evaluate(f, a);
+  const step = (sec) => ev((sec) => { for (let i = 0; i < sec * 20; i++) { G.freeze = 0; update(.05); } }, sec);
+  const log = async (l, f) => console.log(l, JSON.stringify(await ev(f)));
+  await log('sparks', () => G.plots.filter(p => p.spark).map(p => p.spark + '@r' + p.ring + (p.feat ? ' CLASH' : '')));
+  await ev(() => { for (const k in ITEMS) G.inv[k] = 400; G.glow = 1e7; let n = 0; while (n++ < 60) { const p = G.plots.find(p => canKindle(p)); if (!p) break; buyPlot(p); } place('workbench', 41, 45); place('kiln', 43, 45); place('market', 40, 46); place('garden', 44, 46); }); await step(3);
+  await log('cocoons', () => G.over.ents.filter(e => e.t === 'cocoon').map(e => e.id));
+  await ev(() => { const c = G.over.ents.find(e => e.t === 'cocoon' && e.id === 'tallow'); G.p.x = c.x; G.p.y = c.y + 14; G.p.inv = 9999; G.tod = .3; }); await page.waitForTimeout(500); await shot('a0-cocoon');
+  await page.keyboard.press(' '); await page.waitForTimeout(700); await shot('a1-freed');
+  await log('tallow', () => ({ v: G.stats.v_tallow, npcs: G.over.ents.filter(e => e.t === 'npc').length }));
+  await ev(() => { for (const c of G.over.ents.filter(e => e.t === 'cocoon')) freeSpark(c); enterDungeon(1); const b = G.dun.boss; hitMob(G.dun, b, 99999); openChest(G.dun, G.dun.ents.find(e => e.t === 'chest' && e.src === 'boss')); leaveDungeon(); wake(G.wond.elder); });
+  await step(8);
+  await log('all', () => ({ folk: G.stats.folk, ids: G.over.ents.filter(e => e.t === 'npc').map(e => e.id).join() }));
+  await ev(() => { G.p.x = 42 * 16 + 8; G.p.y = 46 * 16; }); await page.waitForTimeout(600); await shot('a2-town');
+  await ev(() => { UI.open('npc', G.over.ents.find(e => e.t === 'npc' && e.id === 'pip')); }); await page.waitForTimeout(300); await shot('a3-pip');
+  await ev(() => { const s = shopStock()[0]; G._c = count(s); buyItem(s, 5); G._s = s; for (const id in FOLK) giveAsk(id); UI.close(); });
+  await log('helped', () => ({ helped: G.stats.helped, bought: count(G._s) - G._c, sp: G.p.sp }));
+  await ev(() => { const b = G.builds.find(b => b.k === 'workbench'); G.inv.plank = 0; G.inv.wood = 100; setOrder(b, 'plank'); UI.open('building', b); }); await page.waitForTimeout(300); await shot('a4-order'); await ev(() => UI.close());
+  await step(60);
+  await log('order', () => ({ plank: G.inv.plank, wood: G.inv.wood, fish: G.inv.fish, lampR: lightSources().find(s => s[2] === 7 || s[2] === 5) }));
+  await ev(() => { UI.tab = 'folk'; UI.open('help'); }); await page.waitForTimeout(300); await shot('a5-folk'); await ev(() => UI.close());
+  await ev(() => { save(); const d = loadSave(); newGame(d.seed, d); offlineProgress(600); UI.close(); }); await step(3);
+  await log('reload', () => ({ npcs: G.over.ents.filter(e => e.t === 'npc').length, cocoons: G.over.ents.filter(e => e.t === 'cocoon').length, order: G.builds.find(b => b.k === 'workbench').order, plank: G.inv.plank }));
+};

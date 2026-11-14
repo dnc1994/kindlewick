@@ -53,6 +53,7 @@ function genWorld() {
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
+  assignSparks();
   // organic plot shapes: every tile belongs to the plot found at a noise-warped position
   const S = G.seed, prot = (p, lx, ly) => (p.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) || (p.ring === 0 && lx >= 1 && lx <= 10 && ly >= 1 && ly <= 10);
   G.pidx = new Uint8Array(WORLD * WORLD);
@@ -98,7 +99,7 @@ function kindle(plot, loading) {
   plot.owned = true;
   if (!loading) { G.stats.plots = st('plots') + 1; plot.rev = 0; }
   for (let i = 0; i < (plot.ring === 0 ? 4 : 9); i++) spawnNode(plot);
-  spawnFeature(plot);
+  spawnFeature(plot); spawnCocoon(plot);
 }
 function shrineChestPos(f) { return f.type === 'L' ? [6, 10] : [6, 6]; }
 function spawnChest(plot) {
@@ -191,8 +192,8 @@ function newGame(seed, d) {
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
     for (const i of d.paths || []) if (G.over.tiles[i] === T_LAND || G.over.tiles[i] === T_GRASS) { G.over.path[i] = 1; G.over.tiles[i] = T_LAND; }
-    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0 }); }
-    G.over.ents = G.over.ents.filter(e => !e.dead);
+    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null }); }
+    G.over.ents = G.over.ents.filter(e => !e.dead); spawnFolk();
   } else {
     addBuild('hearth', 42, 42);
     [['tree', 38, 39], ['tree', 39, 38], ['tree', 46, 40], ['tree', 47, 45], ['tree', 37, 45], ['rock', 45, 38], ['rock', 39, 46], ['rock', 46, 46], ['bush', 44, 46], ['reeds', 38, 42]].forEach(([k, x, y]) => { put(G.over, { t: 'node', k, hp: NODES[k].hp, plot: 24, hit: 0 }, x, y); G.plots[24].n++; });
@@ -206,7 +207,7 @@ function save() {
   const d = {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
-    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p })),
+    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order })),
     p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }

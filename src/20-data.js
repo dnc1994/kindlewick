@@ -34,6 +34,10 @@ const BUILD = {
   wispnest: { n: 'Wisp Nest', d: 'A wisp moves in and gathers everything within 6 tiles, forever.', cost: { plank: 6, glass: 2, essence: 4 }, kind: 'wisp', req: 'wisp', light: 48 },
   delver: { n: 'Delver', d: 'Digs on its own. Yields depend on the land beneath it.', cost: { brick: 8, gear: 2, plank: 4 }, kind: 'delver', req: 'delve' },
   bridge: { n: 'Bridge', d: 'Place on water or lava to cross it. Place again to remove.', cost: { plank: 2 }, kind: 'bridge' },
+  fence: { n: 'Fence', d: 'Just a fence. Keeps nothing out, looks like home.', cost: { wood: 1 }, kind: 'deco' },
+  flowers: { n: 'Flower Pot', d: 'No purpose at all. Butterflies approve.', cost: { fiber: 2, berry: 1 }, kind: 'deco' },
+  bench: { n: 'Bench', d: 'For sitting, in principle.', cost: { plank: 3 }, kind: 'deco' },
+  banner: { n: 'Banner', d: 'Says: someone lives here.', cost: { plank: 1, cloth: 1 }, kind: 'deco' },
   path: { n: 'Stone Path', d: 'Walk 25% faster. Nothing grows on it.', cost: { stone: 1 }, kind: 'path' }
 };
 const GEAR = {
@@ -106,6 +110,7 @@ const QUESTS = [
   { t: 'Straight lines', d: 'Walk up to the Workbench, use it, and craft 4 Planks.', c: () => [st('c_plank'), 4], r: 20 },
   { t: 'Better tools', d: 'At the Workbench, upgrade to the Stone Pick.', c: () => [G.p.gear.pick, 1], r: 25 },
   { t: 'Push back the Gloom', d: 'Click the dark land beside yours to kindle a new plot.', c: () => [st('plots') - 1, 1], r: 30 },
+  { t: 'Not alone', d: 'Someone is lost in the Gloom near home. Kindle a plot marked ? and free whoever is there.', c: () => [st('folk'), 1], r: 60 },
   { t: 'Fire and clay', d: 'Build a Kiln.', c: () => [st('b_kiln'), 1], r: 30 },
   { t: 'Learn something', d: 'Level up, then press K and spend a skill point.', c: () => [st('spent'), 1], r: 30 },
   { t: 'Hot metal', d: 'Smelt 3 Iron Bars in the Kiln (Iron Ore + Coal). Iron veins need a Stone Pick.', c: () => [st('c_ironbar'), 3], r: 50 },
