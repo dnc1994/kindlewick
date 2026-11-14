@@ -181,8 +181,8 @@ function render(dt) {
     for (const pl of G.plots) {
       if (pl.owned || !canKindle(pl)) continue;
       const px = Math.round(pl.cx * TS - ox), py = Math.round(pl.cy * TS - oy); if (px < -100 || py < -100 || px > VW + 100 || py > VH + 100) continue;
-      const hov = G.hoverPlot === pl, bob = Math.round(Math.sin(t * 2 + pl.i) * 2);
-      if (hov) { X.fillStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (plotAt(tx, ty) !== pl) continue; const sx = tx * TS - ox, sy = ty * TS - oy; if (plotAt(tx, ty - 1) !== pl) X.fillRect(sx, sy, 16, 1); if (plotAt(tx, ty + 1) !== pl) X.fillRect(sx, sy + 15, 16, 1); if (plotAt(tx - 1, ty) !== pl) X.fillRect(sx, sy, 1, 16); if (plotAt(tx + 1, ty) !== pl) X.fillRect(sx + 15, sy, 1, 16); } ptext(X, G.armPlot === pl && t - G.armT < 4 ? 'CLICK AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
+      const armed = G.armPlot === pl && t - G.armT < 4, hov = G.hoverPlot === pl || armed, bob = Math.round(Math.sin(t * 2 + pl.i) * 2);
+      if (hov) { X.fillStyle = G.glow >= cost ? '#f2c14e' : '#e0584e'; for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (plotAt(tx, ty) !== pl) continue; const sx = tx * TS - ox, sy = ty * TS - oy; if (plotAt(tx, ty - 1) !== pl) X.fillRect(sx, sy, 16, 1); if (plotAt(tx, ty + 1) !== pl) X.fillRect(sx, sy + 15, 16, 1); if (plotAt(tx - 1, ty) !== pl) X.fillRect(sx, sy, 1, 16); if (plotAt(tx + 1, ty) !== pl) X.fillRect(sx + 15, sy, 1, 16); } ptext(X, armed ? 'AGAIN TO KINDLE' : 'CLICK TO KINDLE', px, py - 22 + bob, '#f4ecd8'); }
       X.drawImage(ICON.glow, px - 4 - (('' + cost).length * 2 + 3), py - 6 + bob); ptext(X, cost, px + 5, py - 4 + bob, G.glow >= cost ? '#f2c14e' : '#e0584e');
       if (pl.feat || (pl.spark && !met(pl.spark))) ptext(X, '?', px, py - 14 + bob, Math.floor(t * 2) % 2 ? '#9be3e8' : '#f4ecd8');
       X.fillStyle = '#b58ad6'; X.fillRect(px - 10, py + 6 + bob, 20, 1); ptext(X, BIOMES[pl.biome].name, px, py + 10 + bob, '#b58ad6');

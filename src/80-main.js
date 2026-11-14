@@ -4,7 +4,7 @@ function startGame(d) {
   newGame(d ? d.seed : (Math.random() * 1e9) | 0, d);
   AU.init(); UI.dirty = true;
   if (d && d.last) offlineProgress((Date.now() - d.last) / 1000);
-  else { toast('tome', 0, 'Walk up to a tree or rock and hold click or Space.'); say(STORY.open); }
+  else { toast('tome', 0, document.body.classList.contains('touch') ? 'Drag to walk up to a tree or rock, then hold Act.' : 'Walk up to a tree or rock and hold click or Space.'); say(STORY.open); }
   save();
 }
 function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE; INP.mouseT = G.time; } }
@@ -27,19 +27,47 @@ window.addEventListener('load', () => {
   });
   window.addEventListener('keyup', e => { INP.k[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { INP.k = {}; INP.down = false; });
+  // one world click (mouse) or tap (touch) at the current INP.wx/wy
+  const worldClick = () => {
+    if (G.placing) { place(G.placing, Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)); return true; }
+    const hp = G.map === G.over ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
+    if (hp && canKindle(hp)) { if (G.glow < plotCost() || (G.armPlot === hp && G.time - G.armT < 4)) { buyPlot(hp); G.armPlot = null; } else { G.armPlot = hp; G.armT = G.time; sfx('tick'); } return true; }
+    return false;
+  };
+  const touches = {}; let joyId = null;
+  const joy = (on, x, y, kx, ky) => { const b = $('joy'), k = $('joyk'); b.style.display = k.style.display = on ? 'block' : 'none'; if (on) { b.style.left = x - 44 + 'px'; b.style.top = y - 44 + 'px'; k.style.left = kx - 20 + 'px'; k.style.top = ky - 20 + 'px'; } };
   C.addEventListener('pointerdown', e => {
-    if (!G) return; AU.init(); mouseAt(e);
+    if (!G) return; AU.init();
+    if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (UI.kind) { UI.close(); return; } touches[e.pointerId] = { x: e.clientX, y: e.clientY, t: performance.now(), joy: false }; return; }
+    mouseAt(e);
     if (e.button === 2) { if (G.placing) G.placing = null; else INP.dash = true; return; }
     if (UI.kind) { UI.close(); return; }
-    if (G.placing) { place(G.placing, Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)); G.dragPlace = true; return; }
-    if (G.hoverPlot) { const h = G.hoverPlot; if (G.glow < plotCost() || (G.armPlot === h && G.time - G.armT < 4)) { buyPlot(h); G.armPlot = null; } else { G.armPlot = h; G.armT = G.time; sfx('tick'); } return; }
+    if (worldClick()) { G.dragPlace = !!G.placing; return; }
     INP.down = true; INP.pressed = true;
   });
-  window.addEventListener('pointerup', () => { INP.down = false; if (G) G.dragPlace = false; });
+  const touchEnd = e => {
+    const T = touches[e.pointerId]; if (!T) return; delete touches[e.pointerId];
+    if (T.joy) { joyId = null; INP.jx = INP.jy = 0; joy(false); }
+    else if (G && e.type === 'pointerup' && performance.now() - T.t < 400) { mouseAt(e); G.hoverPlot = null; if (!worldClick()) INP.pressed = true; }
+  };
+  window.addEventListener('pointerup', e => { if (e.pointerType === 'touch') { touchEnd(e); return; } INP.down = false; if (G) G.dragPlace = false; });
+  window.addEventListener('pointercancel', touchEnd);
   window.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') {
+      const T = touches[e.pointerId]; if (!T) return; const dx = e.clientX - T.x, dy = e.clientY - T.y, d = Math.hypot(dx, dy);
+      if (!T.joy && d > 12 && joyId === null) { T.joy = true; joyId = e.pointerId; }
+      if (T.joy) { const m = Math.min(d, 44) / (d || 1); INP.jx = d > 10 ? dx / d : 0; INP.jy = d > 10 ? dy / d : 0; joy(true, T.x, T.y, T.x + dx * m, T.y + dy * m); }
+      return;
+    }
     mouseAt(e);
     if (G && (G.placing === 'path' || G.placing === 'bridge') && G.dragPlace) { const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), i = ty * WORLD + tx; if (canPlace(G.placing, tx, ty) && !G.over.path[i] && G.over.tiles[i] !== T_BRIDGE) place(G.placing, tx, ty); }
   });
+  // on-screen buttons
+  let actId = null;
+  const hold = (id, down, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!G) return; AU.init(); down(e); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, e => { if (up) up(e); }); };
+  hold('tact', e => { if (G.placing) { G.placing = null; return; } actId = e.pointerId; INP.down = true; INP.pressed = true; INP.mouseT = -9; }, e => { if (e.pointerId === actId) { INP.down = false; actId = null; } });
+  hold('tdash', () => { INP.dash = true; INP.mouseT = -9; });
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
   C.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     if (!G) return;
@@ -59,7 +87,7 @@ window.addEventListener('load', () => {
       tc.save(); tc.translate(32, 40); tc.scale(2, 2); tc.drawImage(SPR.wick[0], -6, -11); drawFlame(tc, 0, -11, 1, t); tc.restore();
     } else {
       INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE;
-      const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
+      const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 && !document.body.classList.contains('touch') ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
       if (G.freeze > 0) G.freeze -= dt; else update(dt);

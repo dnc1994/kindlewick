@@ -203,6 +203,7 @@ function autoThink(dt) {
 function updatePlayer(dt) {
   const p = G.p, m = G.map, K = INP.k;
   let ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), iy = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  if (INP.jx || INP.jy) { ix = INP.jx; iy = INP.jy; }
   let act = INP.down || INP.pressed || K[' '] || K.e;
   if (ix || iy || act) G.idleT = 0; else G.idleT += dt;
   const auto = G.auto && G.idleT > 1 && !G.placing;

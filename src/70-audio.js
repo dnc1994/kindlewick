@@ -3,7 +3,7 @@ const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 const AU = {
   ctx: null, mute: false, master: null, last: {},
   init() {
-    if (this.ctx) return;
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); return; }
     try {
       const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC();
       this.master = this.ctx.createGain(); this.master.gain.value = this.mute ? 0 : .6; this.master.connect(this.ctx.destination);

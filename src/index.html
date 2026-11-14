@@ -2,15 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Kindlewick</title>
 <style>
 @font-face{font-family:"Pix";src:url(data:font/woff2;base64,/*FONT*/) format("woff2");font-weight:400 700;font-display:block}
 :root{--ink:#1a1423;--panel:#2a2438;--panel2:#3b2f4a;--line:#f4ecd8;--dim:#a79fb4;--gold:#f2c14e;--red:#e0584e;--green:#8fd06a;--cyan:#9be3e8;--orange:#e58b3a}
-*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#120e1b;overflow:hidden;color:var(--line);font-family:"Pix",ui-monospace,Menlo,Consolas,monospace;font-size:20px;line-height:1.1}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
-#game{position:fixed;left:0;top:0;cursor:crosshair}
+#game{position:fixed;left:0;top:0;cursor:crosshair;touch-action:none}
+body{touch-action:none;overscroll-behavior:none}#pbody{touch-action:pan-y}
 img.ic{image-rendering:pixelated;width:24px;height:24px;vertical-align:middle}
 img.ic.s{width:16px;height:16px}
 img.ic.b{width:48px;height:48px;object-fit:contain}
@@ -38,7 +39,7 @@ button:hover{background:#544368}button:active{transform:translateY(2px);box-shad
 button[disabled]{opacity:.45;cursor:default}
 button.on{background:var(--gold);color:var(--ink)}
 button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
-#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:84vh;display:none;flex-direction:column;padding:12px}
+#panel{z-index:8;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:84vh;display:none;flex-direction:column;padding:12px}
 #panel h2{margin:0 0 6px;font-size:24px;color:var(--gold);display:flex;justify-content:space-between;align-items:center}
 #pbody{overflow-y:auto;padding-right:4px}
 #pbody::-webkit-scrollbar{width:8px}#pbody::-webkit-scrollbar-thumb{background:var(--line)}
@@ -69,6 +70,24 @@ button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
 #title button{font-size:22px;padding:8px 26px;min-width:240px}
 #tcan{width:192px;height:192px}
 .keys{font-size:18px;color:var(--dim)} .keys b{color:var(--line)}
+#joy,#joyk{position:fixed;display:none;border-radius:50%;pointer-events:none;z-index:5}
+#joy{width:88px;height:88px;border:3px solid #f4ecd866;background:#1a142344}#joyk{width:40px;height:40px;background:#f4ecd8aa;border:3px solid #1a1423}
+#tact,#tdash{position:fixed;display:none;border-radius:50%;padding:0;touch-action:none;opacity:.82;z-index:6}
+#tact{right:14px;bottom:70px;width:78px;height:78px;font-size:22px;background:var(--gold);color:var(--ink)}#tdash{right:104px;bottom:62px;width:58px;height:58px;font-size:15px}
+body.touch #tact,body.touch #tdash{display:block}body.touch kbd{display:none}body.touch #tip{display:none!important}
+body.touch .keys.desk{display:none}.keys.tch{display:none}body.touch .keys.tch{display:block}
+@media (max-width:760px),(max-height:520px){
+html,body{font-size:16px}img.ic{width:18px;height:18px}img.ic.b{width:36px;height:36px}
+#hud{left:4px;top:4px;padding:4px 6px}#hearts img{width:15px;height:15px}#xpb{width:96px;height:8px}#blz{width:138px;height:6px}#glow{font-size:18px;margin-top:2px}
+#right{right:4px;top:4px;padding:4px}#mini{width:76px;height:76px}#clock{font-size:14px}
+#toasts{left:4px;top:96px;font-size:14px;max-width:70vw}.toast{white-space:normal;width:auto}
+#quest{left:4px;bottom:50px;max-width:56vw;padding:4px 6px;font-size:14px}#quest small{display:none}
+#bar{bottom:4px;gap:3px;width:100vw;justify-content:center;flex-wrap:nowrap}#bar button{font-size:14px;padding:5px 6px;white-space:nowrap}#muteb,#bar [data-act="open:help"]{order:9}
+#cap{bottom:104px;font-size:16px;max-width:92vw}#banner{font-size:26px;top:16%}#banner small{font-size:15px}
+#panel{width:96vw;max-height:78vh;padding:8px}#panel h2{font-size:20px}.row{gap:6px;padding:5px 2px}.sk{grid-template-columns:repeat(2,1fr)}small{font-size:14px}
+button{padding:4px 7px}#boss{width:56vw;top:58px;font-size:14px}
+#title h1{font-size:44px}#title p{font-size:17px;padding:0 16px}#tcan{width:128px;height:128px}#title button{font-size:19px}
+}
 hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 </style>
 </head>
@@ -92,13 +111,15 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <div id="cap"></div>
 <div id="panel" class="box"><h2><span id="ptitle"></span><button data-act="close">X</button></h2><div id="pbody"></div></div>
 <div id="tip" class="box"></div>
+<div id="joy"></div><div id="joyk"></div><button id="tdash">Dash</button><button id="tact">Act</button>
 <div id="title">
 <canvas id="tcan" width="64" height="64"></canvas>
 <h1>KINDLEWICK</h1>
 <p>The Gloom swallowed the world. You are Wick, the last candle. Gather, build, and kindle the land back to light, at whatever pace you like.</p>
 <button id="tcont" style="display:none">Continue</button>
 <button id="tnew">New Game</button>
-<div class="keys"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>Shift</b> dash &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
+<div class="keys tch">Drag anywhere to move &nbsp; <b>Act</b> gathers, fights and uses &nbsp; tap things to use them</div>
+<div class="keys desk"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>Shift</b> dash &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
 </div>
 <script>
 /*JS*/

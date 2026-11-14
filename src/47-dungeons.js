@@ -164,7 +164,8 @@ const TEMPLE = [
   ['...#.....', '.B.#..P..', '...#.....', '.........', '...#.....', '.B.#..P..', '...#.....']
 ];
 function templeTick(m, dt) {
-  const p = G.p, K = INP.k, ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0), iy = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  const p = G.p, K = INP.k, jx = INP.jx || 0, jy = INP.jy || 0, jd = Math.abs(jx) > Math.abs(jy) * 1.6 ? [Math.sign(jx), 0] : Math.abs(jy) > Math.abs(jx) * 1.6 ? [0, Math.sign(jy)] : [0, 0];
+  const ix = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) || jd[0], iy = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0) || jd[1];
   let pushing = false;
   if ((ix !== 0) !== (iy !== 0)) {
     const bx = Math.floor((p.x + ix * 10) / TS), by = Math.floor((p.y - 1 + iy * 10) / TS), o = m.occ[by * m.w + bx];
