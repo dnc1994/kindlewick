@@ -7,7 +7,7 @@ const errs = [];
 for (const [name, vp] of [['portrait', { width: 390, height: 844 }], ['landscape', { width: 844, height: 390 }]]) {
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push(name + ' PAGEERROR ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(name + ' ' + m.text()); });
-  await page.goto('file://' + root + '/dist/index.html'); await page.waitForTimeout(400);
+  await page.addInitScript(() => { try { localStorage.setItem('kindlewick_help_seen', '1'); } catch (e) { } }); await page.goto('file://' + root + '/dist/index.html'); await page.waitForTimeout(400);
   await page.screenshot({ path: `${root}/test/m-${name}-title.png` });
   await page.tap('#tnew'); await page.waitForTimeout(2200);
   const cdp = await ctx.newCDPSession(page);

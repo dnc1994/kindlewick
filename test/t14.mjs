@@ -27,10 +27,6 @@ export default async (page, shot) => {
   await page.waitForTimeout(300); await shot('c2-vault'); await step(6);
   await log('died in vault', () => ({ inDun: !!G.dun, coal: G.inv.coal, hp: G.p.hp }));
   // arena champion at wave 5
-  await ev(() => { G.stats.cd_arena = 0; enterKind('arena'); G.p.inv = 9999; });
-  for (let w = 0; w < 5; w++) { await step(5); if (w < 4) await ev(() => { for (const e of G.dun.ents.slice()) if (e.t === 'mob' && !e.dead) hitMob(G.dun, e, 1e9); }); await step(1); }
-  await log('arena', () => ({ wave: G.dun.wave, boss: G.dun.ents.filter(e => e.t === 'mob' && !e.dead).map(e => e.k).join() }));
-  await ev(() => leaveDungeon());
   // shrines
   await log('relay', () => { const pl = G.plots.find(p => p.feat && p.feat.type === 'R' && p.feat.tier === 1), f = pl.feat; for (const e of f.ents.filter(e => e.kind === 'brazier').slice(0, 3)) strike(e); return { lit: f.ents.filter(e => e.lit).length, burn: f.burn }; });
   await step(12);

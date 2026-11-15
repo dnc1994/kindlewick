@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Kindlewick</title>
+<meta name="description" content="You are Wick, the last candle. Gather, build and kindle the land back to light. A cozy gather-craft-build game with seven dungeons that each play differently.">
+<meta property="og:title" content="Kindlewick">
+<meta property="og:description" content="You are Wick, the last candle. Gather, build and kindle the land back to light.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1a1423">
+<!-- Font: Jersey 15, Copyright the Jersey Project Authors, licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). -->
 <style>
 @font-face{font-family:"Pix";src:url(data:font/woff2;base64,/*FONT*/) format("woff2");font-weight:400 700;font-display:block}
 :root{--ink:#1a1423;--panel:#2a2438;--panel2:#3b2f4a;--line:#f4ecd8;--dim:#a79fb4;--gold:#f2c14e;--red:#e0584e;--green:#8fd06a;--cyan:#9be3e8;--orange:#e58b3a}
@@ -74,6 +80,11 @@ button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
 #title h1{font-size:72px;margin:0;color:var(--gold);text-shadow:4px 4px 0 #8c2f3a,8px 8px 0 var(--ink);letter-spacing:3px}
 #title p{margin:0;color:var(--dim);max-width:520px;font-size:22px}
 #title button{font-size:22px;padding:8px 26px;min-width:240px}
+#title button.sm,#pause button.sm{font-size:16px;padding:4px 14px;min-width:0;margin:2px}
+#ver,#pver{color:var(--dim);font-size:14px;display:block;margin-top:8px}
+#savebox{max-width:520px;width:90vw}#savetxt{width:100%;height:64px;background:#120e1b;color:var(--line);border:2px solid var(--dim);font-family:monospace;font-size:11px;box-sizing:border-box}#savemsg{color:var(--gold);display:block;min-height:16px}
+#howto{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,10,24,.75);z-index:60}
+#howto .box{max-width:560px;width:92vw;max-height:88vh;overflow:auto;padding:14px 20px;text-align:left}#howto h2{margin:0 0 6px;color:var(--gold);font-size:30px}#howto p{margin:6px 0;font-size:18px;line-height:1.2}#howto b{color:var(--gold)}#howto button{font-size:20px;padding:6px 22px;margin-top:8px}
 #tcan{width:192px;height:192px}
 .keys{font-size:18px;color:var(--dim)} .keys b{color:var(--line)}
 #joy,#joyk{position:fixed;display:none;border-radius:50%;pointer-events:none;z-index:5}
@@ -117,7 +128,8 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 </div>
 <div id="boss"><span id="bossn"></span><div><i id="bossf"></i></div></div>
 <div id="banner"></div>
-<div id="pause"><div><b>PAUSED</b><small>Esc or P to carry on</small><button data-act="resume">Resume</button></div></div>
+<div id="pause"><div><b>PAUSED</b><small>Esc or P to carry on</small><button data-act="resume">Resume</button><br><button data-act="howto" class="sm">How to play</button> <button data-act="exportsave" class="sm">Export save</button><small id="pver"></small></div></div>
+<div id="howto"><div class="box"><h2>How to play</h2><div id="howtxt"></div><button id="howok">Got it</button></div></div>
 <div id="cap"></div>
 <div id="panel" class="box"><h2><span id="ptitle"></span><button data-act="close">X</button></h2><div id="pbody"></div></div>
 <div id="tip" class="box"></div>
@@ -128,7 +140,11 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <p>The Gloom swallowed the world. You are Wick, the last candle. Gather, build, and kindle the land back to light, at whatever pace you like.</p>
 <button id="tcont" style="display:none">Continue</button>
 <button id="tnew">New Game</button>
+<button id="thelp" class="sm">How to play</button>
+<button id="tsave" class="sm">Save file: copy or load</button>
+<div id="savebox" style="display:none"><textarea id="savetxt" spellcheck="false" placeholder="Paste a save code here, then press Load"></textarea><div><button id="scopy" class="sm">Copy my save</button><button id="sdown" class="sm">Download</button><button id="sload" class="sm">Load this save</button></div><small id="savemsg"></small></div>
 <div class="keys tch">Drag anywhere to move &nbsp; <b>Act</b> gathers, fights and uses &nbsp; tap things to use them</div>
+<div id="ver"></div>
 <div class="keys desk"><b>WASD</b> move &nbsp; <b>Hold click / Space</b> gather, fight, use &nbsp; <b>Shift</b> dash &nbsp; <b>B</b> build &nbsp; <b>T</b> auto-forage</div>
 </div>
 <script>

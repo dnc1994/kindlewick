@@ -18,42 +18,6 @@ function pushTick(m, dt) { // walk into a stone to push it; stones stay inside t
 }
 const platesDone = (m, z) => { let any = false; for (let i = 0; i < m.plate.length; i++) if (m.plate[i] === z) { any = true; const o = m.occ[i]; if (!o || o.t !== 'block') return false; } return any; };
 // ---------- the room-graph generator ----------
-function genGraph(m, tier, bossK, o) {
-  const GW = 5, GH = 4, CW = 13, CH = 11, L = 5 + tier, used = new Set(), R = [], key = (x, y) => y * GW + x;
-  m.plate = new Uint8Array(m.w * m.h); m.zone = new Uint8Array(m.w * m.h); m.keys = 0; m.need = tier > 1 ? 2 : 1; m.rooms = R;
-  let path;
-  for (let t = 0; t < 300; t++) { path = [[rint(0, GW - 1), rint(0, GH - 1)]]; while (path.length < L) { const [x, y] = path[path.length - 1], n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [x + d[0], y + d[1]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < GW && c[1] < GH && !path.some(q => q[0] === c[0] && q[1] === c[1])); if (!n.length) break; path.push(pick(n)); } if (path.length >= L) break; }
-  const room = (x, y, role, w, h) => { w = w || rint(7, 11); h = h || rint(5, 9); const r = { i: R.length, cx: x, cy: y, role, w, h, x: 1 + x * CW + ((CW - 1 - w) >> 1), y: 1 + y * CH + ((CH - 1 - h) >> 1), mx: 1 + x * CW + 6, my: 1 + y * CH + 5, doors: [], st: 0 }; dcarve(m, r.x, r.y, w, h); R.push(r); used.add(key(x, y)); return r; };
-  const link = (a, b) => { const D = { a, b, gates: [] }; if (a.cy === b.cy) { const x0 = Math.min(a.mx, b.mx); dcarve(m, x0, a.my, Math.abs(a.mx - b.mx) + 1, 2); const dx = 1 + Math.max(a.cx, b.cx) * CW - 1; D.t = [[dx, a.my], [dx, a.my + 1]]; } else { const y0 = Math.min(a.my, b.my); dcarve(m, a.mx, y0, 2, Math.abs(a.my - b.my) + 1); const dy = 1 + Math.max(a.cy, b.cy) * CH - 1; D.t = [[a.mx, dy], [a.mx + 1, dy]]; } a.doors.push(D); b.doors.push(D); return D; };
-  const mids = [['plain', 'fight', 'blocks'], ['fight', 'trap', 'blocks', 'fight'], ['fight', 'trap', 'blocks', 'fight', 'trap']][tier - 1], roles = ['start'].concat(mids, ['mini', 'boss']);
-  const main = path.map(([x, y], i) => roles[i] === 'boss' ? room(x, y, 'boss', 11, 9) : roles[i] === 'blocks' ? room(x, y, 'blocks', 9, 7) : roles[i] === 'trap' ? room(x, y, 'trap', 11, 9) : room(x, y, roles[i]));
-  const D = []; for (let i = 1; i < main.length; i++) D.push(link(main[i - 1], main[i]));
-  const side = ['key'].concat(tier > 1 ? ['key'] : [], ['treasure']);
-  for (const role of side) for (let t = 0; t < 60; t++) { const i = rint(0, L - 3), a = main[i], n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [a.cx + d[0], a.cy + d[1]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < GW && c[1] < GH && !used.has(key(c[0], c[1]))); if (n.length) { const c = pick(n); link(a, room(c[0], c[1], role)); break; } }
-  if (R.filter(r => r.role === 'key').length < m.need) m.need = R.filter(r => r.role === 'key').length;
-  const pool = m.pool = o.pool, ores = o.ores, mobs = (r, n, ex) => { for (let i = 0; i < n; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2); if (q) { const e = dmob(m, pick(pool), q[0], q[1], 1, ex); e.room = r.i; } } };
-  const chest = (r, src, x, y) => { x = x === undefined ? r.mx : x; y = y === undefined ? r.my : y; if (dfree(m, x, y)) put(m, { t: 'chest', tier, src, open: false }, x, y); };
-  const shut = (Dr, lock) => { for (const [x, y] of Dr.t) if (!m.occ[y * m.w + x]) Dr.gates.push(put(m, { t: 'gate', lock, door: Dr }, x, y)); };
-  m.shut = shut;
-  for (const r of R) {
-    for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (r.role !== 'blocks' && r.role !== 'trap') torch(m, x, y);
-    if (r.role === 'start') { put(m, { t: 'portal', tier: 4, exit: true }, r.mx, r.y); m.spawn = { x: r.mx * TS + 8, y: (r.my + 1) * TS + 10 }; }
-    else if (r.role === 'plain') { mobs(r, 2 + tier); for (let i = 0; i < 3; i++) { const q = dpick(m, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, r.mx, r.my, 2); if (q) dnode(m, q[0], q[1], ores, .15); } }
-    else if (r.role === 'trap') {
-      for (const yy of [r.y + 1, r.y + r.h - 2]) m.ents.push({ t: 'saw', x: (r.x + 1) * TS + 8, y: yy * TS + 8, vx: (yy === r.y + 1 ? 1 : -1) * (55 + tier * 8), vy: 0 });
-      for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) if (x !== r.mx && x !== r.mx + 1 && dfree(m, x, r.y)) put(m, { t: 'turret', dx: 0, dy: 1, cd: (x % 2) * .8 }, x, r.y);
-      m.ents.push({ t: 'saw', x: (r.x + 4) * TS + 8, y: (r.y + 3) * TS + 8, vx: -(50 + tier * 8), vy: 0 }); chest(r, 'room', r.x + r.w - 1, r.y + r.h - 1);
-    } else if (r.role === 'blocks') {
-      const z = r.i + 1; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) m.zone[j * m.w + i] = z;
-      for (const [bx, by, px, py] of [[2, 2, 3, 3], [7, 2, 7, 5], [2, 5, 4, 1]].slice(0, 1 + tier > 3 ? 3 : 1 + tier)) { put(m, { t: 'block', zone: z, hx: r.x + bx, hy: r.y + by }, r.x + bx, r.y + by); m.plate[(r.y + py) * m.w + r.x + px] = z; }
-      put(m, { t: 'pillar', kind: 'lever', zone: z }, r.x, r.y); const nx = D[r.i]; if (nx) { shut(nx, 'plate'); r.pd = nx; }
-    } else if (r.role === 'mini') { const q = dmob(m, pick(pool), r.mx, r.my, 1, {}); q.elite = true; q.hp *= 6; q.mhp = q.hp; q.room = r.i; chest(r, 'room', r.x, r.y + r.h - 1); }
-    else if (r.role === 'key') { chest(r, 'key'); mobs(r, 2 + tier); }
-    else if (r.role === 'treasure') { chest(r, 'room'); chest(r, 'room', r.mx + 2, r.my); for (let i = 0; i < 4; i++) { const q = dpick(m, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, r.mx, r.my, 2); if (q) dnode(m, q[0], q[1], ores, 1); } }
-    else if (r.role === 'boss') { if (o.dk) bossRoom(m, bossK, r.mx, r.my - 1, r.mx, r.my + 2); else { m.boss = spawnMob(m, bossK, r.mx * TS + 8, (r.my - 1) * TS + 8, { boss: true }); m.bossRoom = { mx: r.mx, my: r.my + 1 }; } shut(D[D.length - 1], 'key'); }
-  }
-  m.chk = 0; m.tick = graphTick;
-}
 function openDoor(m, Dr, lock) { let any = false; for (const g of Dr.gates) if (!g.dead && (!lock || g.lock === lock)) { kill(m, g); burst(g.x, g.y - 6, ['#c7d0d9', '#9be3e8'], 10, 60); any = true; } Dr.gates = Dr.gates.filter(g => !g.dead); if (any) sfx('level'); }
 function graphTick(m, dt) {
   pushTick(m, dt); m.chk -= dt; if (m.chk > 0) return; m.chk = .15;
@@ -67,9 +31,7 @@ function graphTick(m, dt) {
 }
 function unlockGate(e) { const m = G.map; if (e.lock !== 'key') return; if ((m.keys || 0) >= m.need) { m.keys -= m.need; openDoor(m, e.door); G.shake = .3; float(e.x, e.y - 22, 'UNLOCKED', '#f2c14e'); } else { sfx('nope'); float(e.x, e.y - 22, 'NEEDS ' + m.need + (m.need > 1 ? ' KEYS' : ' KEY') + ' (' + (m.keys || 0) + ')', '#e0584e'); } }
 const gateLabel = e => 'LOCKED ' + (G.map.keys || 0) + '/' + G.map.need + ' KEYS';
-function genDungeon(tier) { const D = DUNGEONS[tier], m = newMap(67, 46, 'dun'); m.tiles.fill(T_VOID); m.tier = tier; m.name = D.n; genGraph(m, tier, D.boss, { pool: D.mobs, ores: D.ores }); wallify(m); return m; }
 Object.assign(DKINDS.maze, { n: 'The Hollow Keep', d: 'Find the keys. Some rooms lock behind you', tint: 'rgba(111,74,156,.16)' });
-DSIZE.maze = [67, 46]; GEN.maze = function (m) { m.dark = .68; genGraph(m, m.tier, 'lurker', { pool: POOL[m.tier], ores: orePool(), dk: true }); };
 // ---------- environmental shrines ----------
 SPR.menhir = mk(['...kkkkk....', '..kWWsssk...', '.kWsssssSk..', '.kWssssSSk..', '.kssssssSk..', '.ksssSssSk..', '.kssssssSSk.', '.kssSsssSSk.', '.kssssssSSk.', 'kkSsssssSSkk', 'kkkkkkkkkkkk']);
 SPR.statue = mk(['...kkkkkk...', '..kWWWsssk..', '..kWssssSk..', '..kWssssSk..', '..kksssskk..', '.kWWssssSSk.', '.kWsssssSSk.', '.kWsssssSSk.', '.ksssssssSk.', '..kssssSSk..', '.kkSSSSSSkk.', 'kSSSSSSSSSSk', 'kkkkkkkkkkkk']);

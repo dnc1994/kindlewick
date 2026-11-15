@@ -70,18 +70,6 @@ function dkBossDown(m, e) {
 function bossRoom(m, k, x, y, cx, cy) { const b = dmob(m, k, x, y, 1, { boss: true }); b.mhp = b.hp; m.boss = b; m.bossChest = [cx, cy]; return b; }
 // ---------- The Clockwork Vault, rebuilt: saws to weave through, dart curtains to time, then the Warden ----------
 SPR.turret = mk(['.kkkkkkkkkk.', 'kSSSSSSSSSSk', 'kSskkkkkksSk', 'kSkeeeeeekSk', 'kSkerrrrekSk', 'kSkeeeeeekSk', 'kSskkkkkksSk', 'kSSSSSSSSSSk', '.kkkkkkkkkk.']);
-GEN.vault = function (m) {
-  dcarve(m, 3, 12, 6, 6); dcarve(m, 9, 14, 2, 2); dcarve(m, 11, 8, 17, 14); dcarve(m, 28, 14, 3, 2); dcarve(m, 31, 9, 13, 12); dcarve(m, 44, 14, 3, 2); dcarve(m, 47, 7, 9, 16);
-  put(m, { t: 'portal', tier: 4, exit: true }, 3, 12); m.spawn = { x: 5 * TS + 8, y: 15 * TS + 10 }; m.spk = 1.5;
-  for (const [x, y] of [[13, 10], [20, 10], [24, 12], [14, 17], [19, 19], [25, 18], [17, 14]]) dcarve(m, x, y, 2, 2, T_SPIKE);
-  for (let i = 0; i < 4; i++) m.ents.push({ t: 'saw', x: (12 + i * 4) * TS + 8, y: (9 + i * 3) * TS + 8, vx: (i % 2 ? -1 : 1) * (58 + m.tier * 10), vy: 0 });
-  for (let i = 0; i < 3; i++) m.ents.push({ t: 'saw', x: (14 + i * 5) * TS + 8, y: (10 + i * 4) * TS + 8, vx: 0, vy: (i % 2 ? -1 : 1) * (52 + m.tier * 10) });
-  put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, 11, 8); put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, 27, 21);
-  for (let i = 0; i < 5; i++) { put(m, { t: 'turret', dx: 0, dy: 1, cd: i % 2 ? .8 : 0 }, 33 + i * 2 + (i > 2 ? 1 : 0), 9); put(m, { t: 'turret', dx: 0, dy: -1, cd: i % 2 ? 0 : .8 }, 34 + i * 2, 20); }
-  put(m, { t: 'chest', tier: m.tier, src: 'room', open: false }, 43, 10);
-  for (const [x, y] of [[49, 9], [53, 9], [49, 20], [53, 20]]) dcarve(m, x, y, 1, 1, T_SPIKE);
-  bossRoom(m, 'warden', 51, 13, 51, 15); for (const [x, y] of [[47, 7], [55, 7], [47, 22], [55, 22], [3, 17], [8, 12]]) torch(m, x, y);
-};
 function tickTraps(m, dt) {
   const p = G.p;
   for (const e of m.ents) {
@@ -93,21 +81,6 @@ function tickTraps(m, dt) {
   }
 }
 function drawSaw(e, sx, sy, t) { X.fillStyle = '#1a1423'; X.fillRect(sx - 6, sy - 6, 12, 12); X.fillStyle = '#c7d0d9'; X.fillRect(sx - 5, sy - 4, 10, 8); X.fillRect(sx - 4, sy - 5, 8, 10); X.fillStyle = '#6b6f7a'; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) { const a = t * 14 + i * 1.571; X.fillRect(Math.round(sx + Math.cos(a) * 6) - 1, Math.round(sy + Math.sin(a) * 6) - 1, 2, 2); } }
-// maze and temple now end in a boss; the arena sends its Champion every fifth wave; the mine hides a guardian
-const _maze = GEN.maze, _temple = GEN.temple, _arena = GEN.arena, _mine = GEN.mine;
-GEN.maze = function (m) {
-  _maze(m); const c = m.ents.find(e => e.final); kill(m, c); m.ents = m.ents.filter(e => !e.dead);
-  const x0 = clamp(Math.floor((c.tx - 1) / 3) - 1, 0, 10) * 3 + 1, y0 = clamp(Math.floor((c.ty - 1) / 3) - 1, 0, 6) * 3 + 1;
-  for (let j = y0; j < y0 + 8; j++) for (let i = x0; i < x0 + 8; i++) { const o = m.occ[j * m.w + i]; if (o) kill(m, o); } m.ents = m.ents.filter(e => !e.dead); dcarve(m, x0, y0, 8, 8);
-  bossRoom(m, 'lurker', x0 + 4, y0 + 3, x0 + 4, y0 + 5); torch(m, x0, y0); torch(m, x0 + 7, y0 + 7);
-};
-GEN.temple = function (m) { _temple(m); const c = m.ents.find(e => e.final); kill(m, c); m.ents = m.ents.filter(e => !e.dead); const fx = 44; dcarve(m, fx, 2, 10, 9); bossRoom(m, 'keystone', fx + 6, 6, fx + 5, 8); torch(m, fx + 9, 2); torch(m, fx + 9, 10); };
-GEN.arena = function (m) {
-  _arena(m); const base = m.tick;
-  m.tick = (m, dt) => { const w = m.wave; base(m, dt); if (m.wave !== w && m.wave % 5 === 0) { for (const e of m.ents) if (e.t === 'mob' && !e.dead) kill(m, e); const b = dmob(m, 'champion', m.cx, m.cy - 3, 1 + m.wave * .1, { boss: true, wasHit: true }); b.mhp = b.hp; m.n = 1; banner('WAVE ' + m.wave, 'The Pit Champion'); } };
-};
-GEN.mine = function (m) { _mine(m); const R = m.region, [x, y] = rxy(m, R[R.length - 4]); const g = dmob(m, 'husk', x, y, 1); g.elite = true; g.hp *= 6; g.mhp = g.hp; for (let i = 5; i < 40; i += 3) { const [a, b] = rxy(m, R[R.length - i]); if (dfree(m, a, b)) put(m, { t: 'node', k: pick(orePool()), hp: 20, hit: 0, gild: true }, a, b); } };
-DSIZE.temple = [57, 13];
 // ---------- dungeon stakes: half of what you found on this run is lost if you fall ----------
 function haulLoss() {
   const b = G.bag2 || {}; let any = false;

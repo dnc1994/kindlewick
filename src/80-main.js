@@ -104,3 +104,32 @@ window.addEventListener('load', () => {
   }
   requestAnimationFrame(frame);
 });
+// ---------- v1.0: version label, how-to-play card, save export and import ----------
+const HOWTO = [
+  ['Move and act', '<b>WASD</b> or arrows to move. <b>Hold click or Space</b> to gather, fight and use whatever is in front of you. <b>Shift</b> or right-click to dash.'],
+  ['Light the land', 'The dark around you is the Gloom. Earn <b>Glow</b>, then click a dark plot next to your land to <b>kindle</b> it. New land brings new resources, villagers, shrines and doors.'],
+  ['Build', '<b>B</b> opens the build menu. Workbenches, kilns and gardens turn what you gather into what you need. Buildings in lamplight work faster.'],
+  ['Night', 'After dark the Gloom comes for whatever is not in the light. Stay near the <b>Hearth</b> or a <b>Lamp Post</b> and nothing will touch you. Every third night a Gloom tide ignores the light.'],
+  ['Doors', 'Every door leads to a place with its own rules: one is about fire, one about digging, one about not being seen. Falling in one costs half of what you found on that visit, nothing more.'],
+  ['Good to know', '<b>Esc</b> pauses. <b>H</b> is your journal, <b>I</b> your bag, <b>K</b> your skills, <b>T</b> gathers on its own. The game saves by itself; the title screen can copy your save out.']];
+function showHow() { $('howtxt').innerHTML = HOWTO.map(([a, b]) => `<p><b>${a}.</b> ${b}</p>`).join(''); $('howto').style.display = 'flex'; if (G && G.p && !G.paused) { G.paused = true; G.howP = 1; INP.k = {}; INP.down = false; } }
+function hideHow() { $('howto').style.display = 'none'; try { localStorage.setItem('kindlewick_help_seen', '1'); } catch (e) { } if (G && G.howP) { G.howP = 0; G.paused = false; } }
+function saveCode() { const raw = localStorage.getItem(SAVE_KEY); return raw ? 'KW1:' + btoa(unescape(encodeURIComponent(raw))) : ''; }
+function exportSave(download) {
+  const code = saveCode(); if (!code) return ''; try { navigator.clipboard && navigator.clipboard.writeText(code).catch(() => { }); } catch (e) { }
+  if (download) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' })); a.download = 'kindlewick-save.txt'; document.body.appendChild(a); a.click(); a.remove(); if (typeof toast === 'function' && G && G.p) toast('tome', 0, 'Save exported: downloaded, and copied if your browser allows it.'); }
+  return code;
+}
+function importSave(code) { // returns an error message, or '' on success
+  try { code = String(code).trim(); if (!code.startsWith('KW1:')) return 'That is not a Kindlewick save code.'; const raw = decodeURIComponent(escape(atob(code.slice(4)))), d = JSON.parse(raw); if (!d || d.v !== 1 || typeof d.seed !== 'number' || !d.p) return 'That save code is damaged or from another game.'; localStorage.setItem(SAVE_KEY, raw); return ''; } catch (e) { return 'That save code could not be read.'; }
+}
+window.addEventListener('load', () => {
+  const v = 'v' + VERSION + ' (' + BUILD_DATE + ')'; $('ver').innerHTML = v + ' &middot; Font: Jersey 15 (SIL Open Font License) &middot; made with Claude'; $('pver').textContent = 'Kindlewick ' + v;
+  $('howok').onclick = hideHow; window.addEventListener('keydown', e => { if ($('howto').style.display === 'flex' && (e.key === 'Escape' || e.key === 'Enter')) { e.stopImmediatePropagation(); e.preventDefault(); hideHow(); } }, true);
+  $('thelp').onclick = showHow; $('tsave').onclick = () => { const b = $('savebox'); b.style.display = b.style.display === 'none' ? '' : 'none'; };
+  $('scopy').onclick = () => { const c = exportSave(false); $('savetxt').value = c; $('savemsg').textContent = c ? 'Save code shown above' + (navigator.clipboard ? ' and copied.' : '. Select it and copy.') : 'No save on this browser yet.'; if (c) $('savetxt').select(); };
+  $('sdown').onclick = () => { $('savemsg').textContent = exportSave(true) ? 'Downloaded kindlewick-save.txt' : 'No save on this browser yet.'; };
+  $('sload').onclick = () => { const err = importSave($('savetxt').value); $('savemsg').textContent = err || 'Loaded. Starting...'; if (!err) setTimeout(() => location.reload(), 400); };
+  $('tnew').addEventListener('click', () => { let seen = 0; try { seen = localStorage.getItem('kindlewick_help_seen'); } catch (e) { } if (!seen) showHow(); });
+  try { const l = document.createElement('link'); l.rel = 'icon'; l.href = $('tcan').toDataURL(); setTimeout(() => { l.href = $('tcan').toDataURL(); document.head.appendChild(l); }, 300); } catch (e) { }
+});
