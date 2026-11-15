@@ -151,7 +151,7 @@ function render(dt) {
   if (G.placing) {
     const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), ok = canPlace(G.placing, tx, ty), s = SPR[G.placing];
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
-    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty);
+    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty); if (!ok) ptext(X, placeWhy(G.placing, tx, ty), tx * TS + 8 - ox, ty * TS + 20 - oy, '#e0584e');
   }
   drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }

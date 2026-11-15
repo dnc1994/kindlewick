@@ -44,7 +44,7 @@ function m1Placed(k, tx, ty) { relight(); if (WORKS[BUILD[k].kind] && !isLit(tx,
 function drawLightRings(ox, oy, gtx, gty) { // while placing: show where the light reaches
   const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, met('bell') ? 7 : 5]);
   X.fillStyle = '#f2c14e';
-  for (const [x, y, r] of src) { const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
+  for (const [x, y, r] of src) { ptext(X, 'LIGHT', x * TS + 8 - ox, (y - r) * TS - 4 - oy, '#f2c14e'); const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
   if (WORKS[BUILD[G.placing].kind]) { const lit = isLit(gtx, gty, src); ptext(X, lit ? 'LIT +50%' : 'DARK', gtx * TS + 8 - ox, gty * TS - 8 - oy, lit ? '#f2c14e' : '#a79fb4'); }
 }
 // ---------- weapons: sidegrades that share the blade's power tier ----------

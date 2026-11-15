@@ -1786,7 +1786,7 @@ function m1Placed(k, tx, ty) { relight(); if (WORKS[BUILD[k].kind] && !isLit(tx,
 function drawLightRings(ox, oy, gtx, gty) { // while placing: show where the light reaches
   const src = lightSources(); if (G.placing === 'lamp') src.push([gtx, gty, met('bell') ? 7 : 5]);
   X.fillStyle = '#f2c14e';
-  for (const [x, y, r] of src) { const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
+  for (const [x, y, r] of src) { ptext(X, 'LIGHT', x * TS + 8 - ox, (y - r) * TS - 4 - oy, '#f2c14e'); const cx = x * TS + 8 - ox, cy = y * TS + 8 - oy, R = (r + .5) * TS; if (cx < -R || cy < -R || cx > VW + R || cy > VH + R) continue; const n = Math.round(R * 1.5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + G.time * .1; X.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 2, 1); } }
   if (WORKS[BUILD[G.placing].kind]) { const lit = isLit(gtx, gty, src); ptext(X, lit ? 'LIT +50%' : 'DARK', gtx * TS + 8 - ox, gty * TS - 8 - oy, lit ? '#f2c14e' : '#a79fb4'); }
 }
 // ---------- weapons: sidegrades that share the blade's power tier ----------
@@ -2136,7 +2136,7 @@ function render(dt) {
   if (G.placing) {
     const tx = Math.floor(INP.wx / TS), ty = Math.floor(INP.wy / TS), ok = canPlace(G.placing, tx, ty), s = SPR[G.placing];
     X.globalAlpha = .65; X.drawImage(s, tx * TS - ox + 8 - (s.width >> 1), ty * TS - oy + 16 - s.height); X.globalAlpha = 1;
-    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty);
+    X.strokeStyle = ok ? '#8fd06a' : '#e0584e'; X.lineWidth = 1; X.strokeRect(tx * TS - ox + .5, ty * TS - oy + .5, 15, 15); drawLightRings(ox, oy, tx, ty); if (!ok) ptext(X, placeWhy(G.placing, tx, ty), tx * TS + 8 - ox, ty * TS + 20 - oy, '#e0584e');
   }
   drawFun(ox, oy, t);
   for (const f of G.fx) { X.fillStyle = f.col; X.fillRect(Math.round(f.x - ox), Math.round(f.y - oy), f.sz, f.sz); }
@@ -3393,6 +3393,15 @@ function nightTick(dt) {
     if (!G.nightOn) { G.nightOn = 1; toast('tome', 0, 'Night. The Gloom comes for whatever is not in the light. By the Hearth or a Lamp Post, nothing will touch you.'); } G.nightT = (G.nightT || 0) - dt; if (G.nightT <= 0) { G.nightT = G.tide ? 3.5 : 2.4; nightSpawn(m, G.plots.filter(p => p.owned)); } }
   else if (G.nightOn && G.tod < .6) { G.nightOn = 0; let n = 0; for (const e of m.ents) if (e.t === 'mob' && e.night && !e.dead) { burst(e.x, e.y - 5, ['#f2c14e', '#ffe9a6', '#6f4a9c'], 12, 60); kill(m, e); n++; } if (n) toast('tome', 0, 'Dawn. What is left of the night burns off.'); }
 }
+// ---------- placing: say why a spot is refused; one definition of "in the light" ----------
+function placeWhy(k, tx, ty) {
+  const m = G.over, pl = plotAt(tx, ty), i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
+  if (!pl || !pl.owned) return 'NOT YOUR LAND YET'; if (k === 'bridge') return 'BRIDGES GO ON WATER';
+  if (m.tiles[i] === T_WATER || m.tiles[i] === T_ICE || m.tiles[i] === T_PAD) return 'WATER'; if (m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) return 'NOT SOLID GROUND';
+  if (m.occ[i]) return 'SOMETHING IS HERE'; if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return 'OLD GROUND. NOTHING CAN BE BUILT HERE';
+  if (Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty) return 'YOU ARE STANDING HERE'; return 'CANNOT BUILD HERE';
+}
+function nearLamp(tx, ty) { if (G.lsT !== G.time) { G.lsT = G.time; G.lsS = lightSources(); } return isLit(tx, ty, G.lsS); }
 
 // ---- 60-ui.js
 // DOM interface: HUD, panels, toasts.

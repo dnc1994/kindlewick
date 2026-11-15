@@ -101,3 +101,12 @@ function nightTick(dt) {
     if (!G.nightOn) { G.nightOn = 1; toast('tome', 0, 'Night. The Gloom comes for whatever is not in the light. By the Hearth or a Lamp Post, nothing will touch you.'); } G.nightT = (G.nightT || 0) - dt; if (G.nightT <= 0) { G.nightT = G.tide ? 3.5 : 2.4; nightSpawn(m, G.plots.filter(p => p.owned)); } }
   else if (G.nightOn && G.tod < .6) { G.nightOn = 0; let n = 0; for (const e of m.ents) if (e.t === 'mob' && e.night && !e.dead) { burst(e.x, e.y - 5, ['#f2c14e', '#ffe9a6', '#6f4a9c'], 12, 60); kill(m, e); n++; } if (n) toast('tome', 0, 'Dawn. What is left of the night burns off.'); }
 }
+// ---------- placing: say why a spot is refused; one definition of "in the light" ----------
+function placeWhy(k, tx, ty) {
+  const m = G.over, pl = plotAt(tx, ty), i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
+  if (!pl || !pl.owned) return 'NOT YOUR LAND YET'; if (k === 'bridge') return 'BRIDGES GO ON WATER';
+  if (m.tiles[i] === T_WATER || m.tiles[i] === T_ICE || m.tiles[i] === T_PAD) return 'WATER'; if (m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) return 'NOT SOLID GROUND';
+  if (m.occ[i]) return 'SOMETHING IS HERE'; if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return 'OLD GROUND. NOTHING CAN BE BUILT HERE';
+  if (Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty) return 'YOU ARE STANDING HERE'; return 'CANNOT BUILD HERE';
+}
+function nearLamp(tx, ty) { if (G.lsT !== G.time) { G.lsT = G.time; G.lsS = lightSources(); } return isLit(tx, ty, G.lsS); }
