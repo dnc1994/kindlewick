@@ -1,0 +1,10 @@
+{
+  // Cloudflare Workers static hosting: serve the built game (dist/index.html) and nothing else.
+  // No "name" here on purpose: the Cloudflare build supplies the Worker's name.
+  "compatibility_date": "2026-11-14",
+  "assets": {
+    "directory": "./dist"
+  },
+  // Needed so branch builds (`npx wrangler preview`) work. Empty is enough for a static site.
+  "previews": {}
+}

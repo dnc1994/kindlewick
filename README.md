@@ -9,6 +9,8 @@ Everything is generated in code: there are no image, sound or data files. The wh
 
 ## Play and host
 - `node build.mjs` writes `dist/index.html`. Open it in a browser, or upload that one file to any static host.
+- Cloudflare: `wrangler.jsonc` serves `dist/` as static assets. `dist/index.html` is committed, so there is no build step; pushes to `main` deploy, other branches get a preview (which is why the config has a `previews` block).
+- Rebuild and commit `dist/index.html` whenever `src/` changes, or the site will not change.
 - Saves live in the browser, per website. The title screen can copy a save out as a code, download it, and load one.
 - The version is shown on the title screen and the pause screen.
 
