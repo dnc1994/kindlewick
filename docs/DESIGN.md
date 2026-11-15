@@ -22,7 +22,9 @@ one plot at a time, at whatever pace you like. Cozy on the surface, with teeth u
 1. A dungeon must be a different game, not a different skin. Test: describe what the player's hands and head do
    minute to minute. If two get the same sentence, one is wrong.
 2. Apply feedback to everything it logically covers, in the same pass, without asking.
-3. Test the upgrade path and the reload path, not just a new game.
+3. Test the upgrade path and the reload path, not just a new game. Tests must also draw: the harness renders a
+   frame after every scripted update, because a drawing error once blacked out the screen in play while every
+   test passed.
 4. Longer is not better.
 5. No abstract minigames; no "you cannot see" dungeons; no timed floor spikes; no box-pushing puzzles.
 6. A puzzle that looks impossible is a bad puzzle even if it is solvable.

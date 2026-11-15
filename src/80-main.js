@@ -97,7 +97,7 @@ window.addEventListener('load', () => {
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
       try { if (G.paused) { } else if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
-      render(dt); uiFrame(dt);
+      try { render(dt); uiFrame(dt); } catch (err) { console.error(err); X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; if (G && (!G.errT2 || performance.now() - G.errT2 > 5000)) { G.errT2 = performance.now(); try { toast('tome', 0, 'A drawing error (' + String(err.message).slice(0, 60) + '). The game carried on.'); } catch (e2) { } } }
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }
     requestAnimationFrame(frame);

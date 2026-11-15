@@ -69,7 +69,7 @@ function slideStep(p, m, dt, ix, iy) {
   if (Math.abs(ix) > .4 || Math.abs(iy) > .4) { if (Math.abs(ix) > Math.abs(iy)) start(Math.sign(ix), 0); else start(0, Math.sign(iy)); }
   return true;
 }
-function slideLand(m, p) { const i = Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS), z = m.pad[i], S = rs('temple'); if (!z) return;
+function slideLand(m, p) { const i = Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS), z = m.pad ? m.pad[i] : 0, S = rs('temple'); if (!z) return;
   if (z < 100) { const c = m.chambers[z - 1]; if (S.pz[c.id]) return; S.pz[c.id] = 1; openDoor(m, c.D); banner('THE WAY OPENS', ['A first step', 'Further in', 'The seal lies ahead'][c.lv]); sfx('level'); G.shake = .3; gainXP(40 + c.lv * 30); burst(p.x, p.y - 6, ['#f2c14e', '#ffe9a6'], 24, 80); }
   else if (!S.gl[z]) { S.gl[z] = 1; dropItem(m, 'glyph', 3, p.x, p.y - 6); dropItem(m, 'glow', 60, p.x, p.y - 6); float(p.x, p.y - 26, 'A HIDDEN GLYPH', '#ffe9a6'); sfx('chest'); if (Object.keys(S.gl).length >= 6) { S.set = 1; bump('sets'); banner('EVERY GLYPH FOUND', 'The floors have no more secrets'); } }
 }
@@ -119,7 +119,7 @@ function buildTemple(m, S) {
 }
 function drawSlick(m, tx, ty, sx, sy, t) {
   const i = ty * m.w + tx; if (!m.slick[i]) return; X.fillStyle = 'rgba(190,225,235,.20)'; X.fillRect(sx, sy, 16, 16); X.fillStyle = 'rgba(255,255,255,.35)'; const o = (tx * 5 + ty * 3) % 9; X.fillRect(sx + 2 + o, sy + 3, 3, 1); X.fillRect(sx + 1 + o, sy + 4, 1, 1); X.fillRect(sx + 9 - o % 5, sy + 11, 4, 1);
-  const z = m.pad[i]; if (z && z < 100) { const on = rs('temple').pz[z - 1], g = .6 + Math.sin(t * 4) * .2; X.fillStyle = on ? '#4fb3bf' : `rgba(242,193,78,${g})`; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#ffe9a6'; X.fillRect(sx + 5, sy + 5, 6, 6); if (!on) { X.fillStyle = '#7a4a10'; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solid(m, tx + dx, ty + dy)) { X.fillRect(sx + 7 - dx * 3, sy + 7 - dy * 3, 2, 2); X.fillRect(sx + 7, sy + 7, 2, 2); X.fillRect(sx + 6 + dx * 4 - Math.abs(dy), sy + 6 + dy * 4 - Math.abs(dx), 2 + Math.abs(dy) * 2, 2 + Math.abs(dx) * 2); } } }
+  const z = m.pad ? m.pad[i] : 0; if (z && z < 100) { const on = rs('temple').pz[z - 1], g = .6 + Math.sin(t * 4) * .2; X.fillStyle = on ? '#4fb3bf' : `rgba(242,193,78,${g})`; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#ffe9a6'; X.fillRect(sx + 5, sy + 5, 6, 6); if (!on) { X.fillStyle = '#7a4a10'; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solid(m, tx + dx, ty + dy)) { X.fillRect(sx + 7 - dx * 3, sy + 7 - dy * 3, 2, 2); X.fillRect(sx + 7, sy + 7, 2, 2); X.fillRect(sx + 6 + dx * 4 - Math.abs(dy), sy + 6 + dy * 4 - Math.abs(dx), 2 + Math.abs(dy) * 2, 2 + Math.abs(dx) * 2); } } }
 }
 // ---------- wiring ----------
 Object.assign(DKINDS.mine, { d: 'Solid earth. Dig your own way down' }); Object.assign(DKINDS.temple, { d: 'Polished floors. You stop when something stops you' });
