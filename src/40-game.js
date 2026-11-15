@@ -142,12 +142,14 @@ function findTarget(useMouse) {
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
   for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && (o.kind === 'torch' || o.kind === 'menhir')) && o.t !== 'block' && !(o.t === 'gate' && o.lock !== 'key') && o.t !== 'turret') sc(o, o.x, o.y - 6); }
   for (const e of m.ents) if ((e.t === 'mob' || e.t === 'npc') && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
+  if (!best && m.dig) return digTarget(useMouse);
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
 }
 function doAction(e) {
   const p = G.p, m = G.map, fresh = INP.pressed;
   if (e.x !== p.x) p.face = e.x > p.x ? 1 : -1;
+  if (e.t === 'dirt') { digHit(e); return; }
   if (e.t === 'node') {
     const d = NODES[e.k]; p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'pick'; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
     if ((d.tier || 0) > p.gear.pick) { if (G.time - (e.warn || -9) > 1.2) { e.warn = G.time; float(e.x, e.y - 20, 'NEEDS ' + TIER_NAME[d.tier] + ' PICK', '#e0584e'); sfx('nope'); } return; }
@@ -222,7 +224,8 @@ function updatePlayer(dt) {
   const f = Math.pow(.0005, dt); p.kx *= f; p.ky *= f;
   if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk * .5) !== Math.floor((p.walk - dt * 10) * .5)) { sfx('step'); G.fx.push({ x: p.x - ix * 3, y: p.y, vx: -ix * 8 + rnd(-4, 4), vy: -6, life: .3, col: '#f4ecd880', g: 0, sz: 2 }); } } else p.walk = 0;
   p.dashCd = (p.dashCd || 0) - dt;
-  if (p.dashT > 0) { p.dashT -= dt; G.hop = p.hop; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); G.hop = false; dashFx(m); if (p.dashT <= 0 && p.hop) landHop(); }
+  if (m.slick && slideStep(p, m, dt, ix, iy)) { }
+  else if (p.dashT > 0) { p.dashT -= dt; G.hop = p.hop; moveEnt(p, p.dx * 310 * dt, p.dy * 310 * dt, m, 3); G.hop = false; dashFx(m); if (p.dashT <= 0 && p.hop) landHop(); }
   else {
     const ice = m.kind === 'over' && m.tiles[Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS)] === T_ICE, k = ice ? Math.min(1, dt * 1.7) : 1;
     p.vx = (p.vx || 0) + (ix * spd * (ice ? 1.25 : 1) - (p.vx || 0)) * k; p.vy = (p.vy || 0) + (iy * spd * (ice ? 1.25 : 1) - (p.vy || 0)) * k;

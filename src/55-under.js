@@ -65,10 +65,10 @@ function enterUnder(b) {
 function underLeft(m) { for (const [i, e] of m.seeded || []) if (e.dead) G.umined.s[i] = 1; }
 function placeTorch() {
   const m = G.map, p = G.p, tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS), i = ty * m.w + tx;
-  if (!m.under) { toast('torch', 0, 'Torches only take in the Underglow.'); sfx('nope'); return; }
+  if (!m.under && !m.dig) { toast('torch', 0, 'Torches only take underground: the Underglow and the Deep.'); sfx('nope'); return; }
   if (!count('torch')) { toast('torch', 0, 'No torches. A Workbench makes them from wood and coal.'); sfx('nope'); return; }
   const spot = [[0, 0], [p.face, 0], [0, -1], [0, 1], [-p.face, 0]].map(d => [tx + d[0], ty + d[1]]).find(c => c[0] !== tx || c[1] !== ty ? dfree(m, c[0], c[1]) : false); if (!spot) { sfx('nope'); return; }
-  G.inv.torch--; torch(m, spot[0], spot[1]); (G.stats.utorch = G.stats.utorch || []).push(spot[1] * m.w + spot[0]); if (G.stats.utorch.length > 120) G.stats.utorch.shift(); bump('torches'); sfx('kindle'); burst(spot[0] * TS + 8, spot[1] * TS + 4, ['#f2c14e', '#e58b3a'], 8, 40); UI.dirty = true;
+  G.inv.torch--; torch(m, spot[0], spot[1]); { const L = m.dig ? rs('mine').torch : (G.stats.utorch = G.stats.utorch || []); L.push(spot[1] * m.w + spot[0]); if (L.length > 120) L.shift(); } bump('torches'); sfx('kindle'); burst(spot[0] * TS + 8, spot[1] * TS + 4, ['#f2c14e', '#e58b3a'], 8, 40); UI.dirty = true;
 }
 function takeShard(e) {
   const m = G.map, id = e.id; if (st('sh_' + id)) return;

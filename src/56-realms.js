@@ -50,10 +50,10 @@ SPR.swl = { red: tintSpr(SPR.lever, SWCOL.red), blue: tintSpr(SPR.lever, SWCOL.b
 Object.assign(PSPR, { seal: e => SPR.shard[e.lit ? 1 : 0], sw: e => SPR.swl[e.col], fire: () => SPR.brazier, beacon: () => SPR.brazier, timer: () => SPR.swl.timer, res: e => SPR.resd[e.realm] });
 const PLABEL = { lever: 'RESET', statue: 'LOOK', shard: 'TAKE', sun: 'THE BURIED SUN', seal: 'BREAK THE SEAL', sw: 'PULL', fire: 'REST', beacon: 'LIGHT', timer: 'PULL AND RUN', res: 'TALK' };
 const PSTRIKE = { seal: e => strikeSeal(e), sw: e => toggleSw(e.col, e), fire: e => restFire(e), beacon: e => lightBeacon(e), timer: e => pullTimer(e), res: e => resTalk(e) };
-const rs = kind => G.stats['rs2_' + kind] = G.stats['rs2_' + kind] || { seal: {}, open: {}, chest: {}, sw: {}, seen: {}, bc: {}, dug: {}, hint: {} };
+const rs = kind => G.stats['rs2_' + kind] = G.stats['rs2_' + kind] || { seal: {}, open: {}, chest: {}, sw: {}, seen: {}, bc: {}, dug: {}, hint: {}, ls: {}, dugT: [], torch: [], pz: {}, gl: {} };
 const boonBonus = stat => { let v = 0; for (const k in REALM) if (REALM[k].boon[0] === stat && st('dk_' + k)) v += REALM[k].boon[1]; for (const k in REALM) if (REALM[k].who.stat === stat) v += st('rl_' + k) * REALM[k].who.per; return v; };
 const sealsOf = S => Object.keys(S.seal).length;
-function genRealm(m, kind) { const r0 = Math.random; let h = 0; for (const c of kind) h = h * 31 + c.charCodeAt(0); Math.random = mulberry(G.seed + h); try { buildRealm(m, kind, REALM[kind], rs(kind)); } finally { Math.random = r0; } }
+function genRealm(m, kind) { const r0 = Math.random; let h = 0; for (const c of kind) h = h * 31 + c.charCodeAt(0); Math.random = mulberry(G.seed + h); try { if (kind === 'mine') buildDeep(m, rs(kind)); else if (kind === 'temple') buildTemple(m, rs(kind)); else buildRealm(m, kind, REALM[kind], rs(kind)); } finally { Math.random = r0; } }
 function buildRealm(m, kind, T, S) {
   const GW = 7, GH = 7, CW = 13, CH = 11, R = [], Ds = [], used = new Set([3, 10, 17, 24]), key = (x, y) => y * GW + x, tier = m.tier, W = m.w;
   Object.assign(m, { realm: kind, dark: T.dark, tint: null, ts: RT[kind], plate: new Uint8Array(W * m.h), zone: new Uint8Array(W * m.h), need: 1, rooms: R, doors: Ds, pool: T.mobs.concat([pick(POOL[tier])]), seeded: [], keys: 0, wingOf: {} });
@@ -154,10 +154,12 @@ function realmTick(m, dt) {
 }
 function miniRooms(c) {
   const m = G.map, S = m.realm ? rs(m.realm).seen : null, k = Math.min(56 / m.w, 56 / m.h), p = G.p;
+  if (m.dig) { c.fillStyle = '#8f6b4c'; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.tiles[y * m.w + x] === T_FLOOR) c.fillRect(x * k, y * k, 1, 1); }
   for (const D of m.doors || []) if (!S || (S[D.a.i] && S[D.b.i])) { c.fillStyle = '#4a3d5c'; c.fillRect(Math.min(D.a.mx, D.b.mx) * k, Math.min(D.a.my, D.b.my) * k, Math.abs(D.a.mx - D.b.mx) * k + 1, Math.abs(D.a.my - D.b.my) * k + 1); }
   for (const r of m.rooms) { if (S && !S[r.i]) continue; c.fillStyle = r.role === 'hub' ? '#f2c14e' : r.role === 'seal' ? (m.realm && rs(m.realm).seal[r.wing] ? '#4fb3bf' : '#e79ac0') : r.role.startsWith('boss') ? '#e0584e' : '#8a7aa8'; c.fillRect(Math.round(r.x * k), Math.round(r.y * k), Math.max(2, Math.round(r.w * k)), Math.max(2, Math.round(r.h * k))); }
   c.fillStyle = '#ffffff'; c.fillRect(Math.round(p.x / TS * k) - 1, Math.round(p.y / TS * k) - 1, 2, 2);
 }
+WING_N.slide = 'the far hall';
 for (const k in REALM) { DSIZE[k] = [93, 79]; GEN[k] = m => genRealm(m, k); }
 FEATS.push(['seal1', 'Sealbreaker', 'Break a seal in any realm', () => [st('seals'), 1], 100], ['seal12', 'Nothing Stays Shut', 'Break all twelve seals', () => [st('seals'), 12], 1500]);
 

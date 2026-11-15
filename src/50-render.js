@@ -125,8 +125,8 @@ function render(dt) {
       if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
-    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage((m.ts ? m.ts.floor : GT.dfloor)[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
-    else if (tile === T_WALL) { X.drawImage(m.ts ? m.ts.wall : GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.wtint || m.tint; X.fillRect(sx, sy, 16, 16); } }
+    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage((m.ts ? m.ts.floor : GT.dfloor)[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); if (m.slick) drawSlick(m, tx, ty, sx, sy, t); }
+    else if (tile === T_WALL) { X.drawImage(m.ts ? m.ts.wall : GT.dwall, sx, sy); if (m.dig) drawDirt(m, tx, ty, sx, sy); if (m.tint) { X.fillStyle = m.wtint || m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
   if (over) { drawMapUnder(ox, oy, t); if (m.plate) drawPlates(m, ox, oy); }
   drawZones(m, ox, oy);
