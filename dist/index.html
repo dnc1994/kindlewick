@@ -418,7 +418,7 @@ const BUILD = {
   hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'roast', 'stew'], light: 88, fixed: true },
   workbench: { n: 'Workbench', d: 'Shape raw materials. Upgrade your gear here.', cost: { wood: 10, stone: 4 }, kind: 'craft', recipes: ['plank', 'rope', 'gear', 'cloth', 'lens'], gear: true },
   kiln: { n: 'Kiln', d: 'Fires bricks, bars and glass.', cost: { stone: 15, wood: 5 }, kind: 'craft', recipes: ['brick', 'ironbar', 'goldbar', 'glass', 'glowstone'], light: 40 },
-  garden: { n: 'Garden Bed', d: 'Grows food on its own. What grows depends on the land.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
+  garden: { n: 'Garden Bed', d: 'Grows food on its own. Starts with the land\'s own crop; you can plant something else.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
   lamp: { n: 'Lamp Post', d: 'Lights the night. Gloomlings will not appear near it.', cost: { plank: 2, coal: 2 }, kind: 'light', light: 72 },
   market: { n: 'Market Stall', d: 'Bundle goods into crates and trade them for Glow at a premium.', cost: { plank: 10, rope: 4 }, kind: 'craft', recipes: ['s_plank', 's_brick', 's_jam', 's_bar', 's_cloth', 's_gold', 's_glow'] },
   wispnest: { n: 'Wisp Nest', d: 'A wisp moves in and gathers everything within 6 tiles, forever.', cost: { plank: 6, glass: 2, essence: 4 }, kind: 'wisp', req: 'wisp', light: 48 },
@@ -3426,7 +3426,7 @@ const UI = {
           const r = RECIPES[rid], o = r.out[0], nm = o === 'glow' ? r.out[1] + ' Glow' : ITEMS[o].n;
           h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button>${staffed(b.k) ? `<button data-act="order:${rid}" class="${b.order === rid ? 'on' : ''}" data-tip="Standing order: keep making this whenever there is spare material (always leaves 20 of each ingredient)">&infin;</button>` : ''}</div>`;
         }
-      } else if (d.kind === 'garden') h += `<p>Growing <b>${ITEMS[GARDEN_CROP[plot.biome]].n}</b> in ${BIOMES[plot.biome].name} soil. Harvests itself.</p>`;
+      } else if (d.kind === 'garden') { const own = GARDEN_CROP[plot.biome], cur = b.crop || own; h += `<p>Growing <b>${ITEMS[cur].n}</b>. Harvests itself.<br><small>${BIOMES[plot.biome].name} soil starts with ${ITEMS[own].n}. You can plant Wheat anywhere, and any other crop you have found.</small></p>`; }
       else if (d.kind === 'delver') h += `<p>Digging in ${BIOMES[plot.biome].name}: ` + DELVER_YIELD[plot.biome].map(e => img(e[0], 's') + ITEMS[e[0]].n).join(', ') + `.</p>`;
       else if (d.kind === 'wisp') h += `<p>${b.wisps.length} wisp${b.wisps.length === 1 ? '' : 's'} at work. They gather anything your pick could break, and keep working while you are away.</p>`;
       if (d.gear) {

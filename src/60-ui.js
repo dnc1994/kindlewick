@@ -48,7 +48,7 @@ const UI = {
           const r = RECIPES[rid], o = r.out[0], nm = o === 'glow' ? r.out[1] + ' Glow' : ITEMS[o].n;
           h += `<div class="row">${img(o, 'b')}<div class="g"><b>${nm}</b> <small>${r.t}s</small><br>${costHTML(r.in)}</div><button data-act="q:${rid}:1" ${canAfford(r.in) ? '' : 'disabled'}>+1</button><button data-act="q:${rid}:5" ${canAfford(r.in, 5) ? '' : 'disabled'}>+5</button><button data-act="q:${rid}:99" ${canAfford(r.in) ? '' : 'disabled'}>Max</button>${staffed(b.k) ? `<button data-act="order:${rid}" class="${b.order === rid ? 'on' : ''}" data-tip="Standing order: keep making this whenever there is spare material (always leaves 20 of each ingredient)">&infin;</button>` : ''}</div>`;
         }
-      } else if (d.kind === 'garden') h += `<p>Growing <b>${ITEMS[GARDEN_CROP[plot.biome]].n}</b> in ${BIOMES[plot.biome].name} soil. Harvests itself.</p>`;
+      } else if (d.kind === 'garden') { const own = GARDEN_CROP[plot.biome], cur = b.crop || own; h += `<p>Growing <b>${ITEMS[cur].n}</b>. Harvests itself.<br><small>${BIOMES[plot.biome].name} soil starts with ${ITEMS[own].n}. You can plant Wheat anywhere, and any other crop you have found.</small></p>`; }
       else if (d.kind === 'delver') h += `<p>Digging in ${BIOMES[plot.biome].name}: ` + DELVER_YIELD[plot.biome].map(e => img(e[0], 's') + ITEMS[e[0]].n).join(', ') + `.</p>`;
       else if (d.kind === 'wisp') h += `<p>${b.wisps.length} wisp${b.wisps.length === 1 ? '' : 's'} at work. They gather anything your pick could break, and keep working while you are away.</p>`;
       if (d.gear) {

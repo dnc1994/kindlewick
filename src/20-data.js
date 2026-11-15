@@ -28,7 +28,7 @@ const BUILD = {
   hearth: { n: 'Hearth', d: 'Your home flame. You relight here if snuffed out. Cooks simple things.', kind: 'craft', recipes: ['charcoal', 'jam', 'roast', 'stew'], light: 88, fixed: true },
   workbench: { n: 'Workbench', d: 'Shape raw materials. Upgrade your gear here.', cost: { wood: 10, stone: 4 }, kind: 'craft', recipes: ['plank', 'rope', 'gear', 'cloth', 'lens'], gear: true },
   kiln: { n: 'Kiln', d: 'Fires bricks, bars and glass.', cost: { stone: 15, wood: 5 }, kind: 'craft', recipes: ['brick', 'ironbar', 'goldbar', 'glass', 'glowstone'], light: 40 },
-  garden: { n: 'Garden Bed', d: 'Grows food on its own. What grows depends on the land.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
+  garden: { n: 'Garden Bed', d: 'Grows food on its own. Starts with the land\'s own crop; you can plant something else.', cost: { wood: 4, fiber: 4 }, kind: 'garden' },
   lamp: { n: 'Lamp Post', d: 'Lights the night. Gloomlings will not appear near it.', cost: { plank: 2, coal: 2 }, kind: 'light', light: 72 },
   market: { n: 'Market Stall', d: 'Bundle goods into crates and trade them for Glow at a premium.', cost: { plank: 10, rope: 4 }, kind: 'craft', recipes: ['s_plank', 's_brick', 's_jam', 's_bar', 's_cloth', 's_gold', 's_glow'] },
   wispnest: { n: 'Wisp Nest', d: 'A wisp moves in and gathers everything within 6 tiles, forever.', cost: { plank: 6, glass: 2, essence: 4 }, kind: 'wisp', req: 'wisp', light: 48 },
