@@ -251,7 +251,7 @@ function updateMob(e, dt, m) {
   if (e.pat) { patrolStep(e, dt, m); return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
-  const aggro = d.ai !== 'wander' && ds < (e.boss ? (e.woke ? 500 : 130) : e.wasHit ? 170 : 86) && p.inv < 1.5;
+  const aggro = d.ai !== 'wander' && ds < (e.boss ? (e.woke ? 500 : 130) : e.wasHit ? 170 : 86) && p.inv < 1.5 && !(G.safe && m.kind === 'over' && !e.guard && !e.tide && !e.boss);
   if (!aggro) {
     e.cd -= dt;
     if (e.cd <= 0) { e.cd = rnd(1, 3); e.dir = rnd(6.28); e.still = Math.random() < .4; if (Math.hypot(e.x - e.hx, e.y - e.hy) > 44) { e.dir = Math.atan2(e.hy - e.y, e.hx - e.x); e.still = false; } }
