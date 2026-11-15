@@ -33,7 +33,7 @@ function tickEvents(dt) {
   if (pt < .6 && t >= .6) { if (G.trader) { kill(m, G.trader); G.trader = null; if (G.map === m) toast('tome', 0, 'The trader packs up and walks on.'); } if (G.day >= 3 && G.day % 3 === 0) { G.tide = 1; banner('GLOOM TIDE', 'They come in numbers tonight. Hold until dawn'); sfx('nope'); G.shake = .4; } }
   if (pt > .9 && t < .1 && G.tide) { G.tide = 0; bump('tides'); banner('THE TIDE EBBS', 'Dawn. Something washed up by the Hearth'); sfx('level'); dropItem(m, 'glow', 80 + G.day * 10, 42 * TS + 8, 45 * TS); giveTrinket(dtier()); }
   if (G.tide && G.map === m && darkness() > .3) { G.tideT = (G.tideT || 0) - dt; if (G.tideT <= 0) { G.tideT = 2.6; const a = rnd(6.28), x = p.x + Math.cos(a) * 110, y = p.y + Math.sin(a) * 90, pl = plotAt(Math.floor(x / TS), Math.floor(y / TS)); if (pl && pl.owned && !solid(m, Math.floor(x / TS), Math.floor(y / TS)) && m.ents.filter(e => e.t === 'mob' && e.tide && !e.dead).length < 10) { const pool = BIOME_MOBS[pl.biome].filter(k => MOBS[k].dmg), q = spawnMob(m, pool.length ? pick(pool) : 'gloomling', x, y, { wasHit: true, tide: 1 }); if (Math.random() < .12) { q.elite = true; q.hp *= 6; q.mhp = q.hp; } burst(x, y - 4, ['#6f4a9c', '#3a2548'], 12, 50); } } }
-  if (G.evT > 0) return; G.evT = .5;
+  if (G.evT > 0) return; G.evT = .5; envTick2();
   const tb = $('torchb'); if (tb) tb.style.display = (G.map.under || G.map.dig) && count('torch') ? '' : 'none';
   if (!G.trader && t > .02 && t < .55 && G.day % 2 === 1 && G.day > 1) { for (const [x, y] of [[45, 44], [46, 44], [45, 46], [39, 44], [38, 45], [46, 47]]) if (m.tiles[y * WORLD + x] === T_LAND && !m.occ[y * WORLD + x]) { G.trader = put(m, { t: 'pillar', kind: 'trader' }, x, y); G.sold = {}; if (G.map === m) toast('tome', 0, 'A wandering trader has set up by the Hearth.'); break; } }
   const fm = st('fest'); FESTS.forEach(([k, n, why], i) => { if (!(fm >> i & 1) && st(k) >= n) { G.stats.fest = st('fest') | 1 << i; G.festT = G.time + 180; banner('FESTIVAL', why + '. Every workshop runs at double speed for three minutes'); sfx('level'); } });
@@ -65,4 +65,22 @@ function questHTML() {
   if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
   let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
   return L.join('');
+}
+// ---------- overworld shrines that replace the push-stone ones: catch the wisp, the night bloom, the cold ring ----------
+MOBS.shrinewisp = { n: 'Shrine Wisp', hp: 3, dmg: 0, spd: 70, ai: 'flee', xp: 20, sh: 1, drops: [['glow', 20, 30, 1]] }; SPR.shrinewisp = tintSpr(SPR.glint, '#9be3e8', .6);
+SPR.moonbud = [tintSpr(SPR.glowshroom, '#3b2f4a', .7), tintSpr(SPR.glowshroom, '#ffffff', .45)];
+Object.assign(PSPR, { moonbud: () => SPR.moonbud[darkness() > .4 ? 1 : 0], hintstone: () => SPR.menhir }); PLABEL.moonbud = 'TOUCH'; PLABEL.hintstone = 'READ';
+PSTRIKE.moonbud = e => { const pl = G.plots[e.plot]; if (pl.solved) return; if (darkness() > .4) { burst(e.x, e.y - 8, ['#ffffff', '#9be3e8', '#b58ad6'], 24, 80); e.lit = true; solve(pl); } else { float(e.x, e.y - 22, 'CLOSED TIGHT. IT WAITS FOR NIGHT', '#b58ad6'); sfx('nope'); } };
+PSTRIKE.hintstone = e => { toast('tome', 0, 'A ring of cold stones. It wants a light built inside it: a Lamp Post, a Kiln, anything that gives light.'); note(2); };
+function spawnEnv2(plot, f, P) {
+  const cx = plot.px * PLOT + 6, cy = plot.py * PLOT + 6;
+  if (f.type === 'C') { for (const [x, y] of [[3, 3], [9, 3], [3, 9], [9, 9]]) P({ t: 'pillar', kind: 'menhir' }, x, y); if (!plot.solved) { const e = spawnMob(G.over, 'shrinewisp', cx * TS + 8, cy * TS + 8, { guard: true, one: true, wisp: plot.i, onDie: () => { if (!plot.solved) solve(plot); } }); e.hp = e.mhp = f.tier > 1 ? 5 : 3; } }
+  else if (f.type === 'N') { for (const [x, y] of [[4, 4], [8, 4], [4, 8], [8, 8], [6, 3], [6, 9]]) P({ t: 'pillar', kind: 'menhir' }, x, y); P({ t: 'pillar', kind: 'moonbud', lit: !!plot.solved }, 6, 5); }
+  else { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; P({ t: 'pillar', kind: i === 6 ? 'hintstone' : 'menhir' }, 6 + Math.round(Math.cos(a) * 3), 6 + Math.round(Math.sin(a) * 3)); } }
+}
+function envTick2() {
+  const m = G.over;
+  for (const pl of G.plots) { const f = pl.feat; if (!f || f.k !== 'shrine' || !pl.owned || pl.solved) continue; const cx = (pl.px * PLOT + 6) * TS + 8, cy = (pl.py * PLOT + 6) * TS + 8;
+    if (f.type === 'K') { if (G.builds.some(b => BUILD[b.k].light && Math.abs(b.tx - (pl.px * PLOT + 6)) <= 2 && Math.abs(b.ty - (pl.py * PLOT + 6)) <= 2)) solve(pl); }
+    else if (f.type === 'C') { const w = m.ents.find(e => e.wisp === pl.i && !e.dead); if (w && Math.hypot(w.x - cx, w.y - cy) > 5.5 * TS) { burst(w.x, w.y - 4, ['#9be3e8', '#ffffff'], 10, 50); w.x = cx; w.y = cy; burst(cx, cy - 4, ['#9be3e8', '#ffffff'], 10, 50); } } }
 }

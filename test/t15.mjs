@@ -16,14 +16,8 @@ export default async (page, shot) => {
   // env shrines
   await ev(() => { for (const pl of G.plots) if (!pl.owned) kindle(pl); for (const pl of G.plots) delete pl.rev; });
   await log('shrines', () => G.plots.filter(p => p.feat && p.feat.k === 'shrine').map(p => p.feat.type + p.feat.tier).join(' '));
-  for (const ty of ['B', 'H']) { await ev((ty) => { const pl = G.plots.find(p => p.feat && p.feat.type === ty && p.feat.tier === 2); G.p.x = (pl.px * 12 + 6) * 16 + 8; G.p.y = (pl.py * 12 + 7) * 16; G.tod = .3; }, ty); await step(.5); await page.waitForTimeout(300); await shot('c2-' + ty); }
+  for (const ty of ['H']) { await ev((ty) => { const pl = G.plots.find(p => p.feat && p.feat.type === ty && p.feat.tier === 2); G.p.x = (pl.px * 12 + 6) * 16 + 8; G.p.y = (pl.py * 12 + 7) * 16; G.tod = .3; }, ty); await step(.5); await page.waitForTimeout(300); await shot('c2-' + ty); }
   await log('H solve', () => { const pl = G.plots.find(p => p.feat && p.feat.type === 'H'); const s = G.over.ents.find(e => e.k === 'secret' && e.plot === pl.i); breakNode(G.over, s); return { solved: pl.solved, chest: G.over.ents.some(e => e.t === 'chest' && e.plot === pl.i) }; });
-  await log('B solve', () => { const m = G.over, pl = G.plots.find(p => p.feat && p.feat.type === 'B'), z = pl.i + 1, bl = m.ents.filter(e => e.t === 'block' && e.zone === z), pls = []; for (let i = 0; i < m.plate.length; i++) if (m.plate[i] === z) pls.push(i);
-    bl.forEach((b, j) => { m.occ[b.ty * m.w + b.tx] = null; const i = pls[j]; b.tx = i % m.w; b.ty = (i / m.w) | 0; m.occ[i] = b; b.x = b.tx * 16 + 8; b.y = b.ty * 16 + 14; }); G._pl = pl; return { blocks: bl.length, plates: pls.length }; });
-  await step(1); await log('B solved', () => G._pl.solved);
-  // push a block for real
-  await log('push', async () => { const m = G.over, pl = G.plots.find(p => p.feat && p.feat.type === 'B' && !p.solved), b = m.ents.find(e => e.t === 'block' && e.zone === pl.i + 1); G.p.x = (b.tx - 1) * 16 + 8; G.p.y = b.ty * 16 + 10; const x0 = b.tx; INP.k.d = 1; for (let i = 0; i < 30; i++) { G.freeze = 0; update(.05); } INP.k.d = 0; return { moved: b.tx - x0 }; });
-  // graph dungeons
   await log('keep', () => { enterKind('maze'); const m = G.dun; return { name: m.name, rooms: m.rooms.length, need: m.need, boss: m.boss.k }; });
   await step(.5); await shot('c5-keep');
   await log('keep clear', () => { const m = G.dun; G.p.x = m.boss.x; G.p.y = m.boss.y + 30; for (let i = 0; i < 40; i++) { G.freeze = 0; update(.05); } hitMob(m, m.boss, 1e6); for (let i = 0; i < 10; i++) { G.freeze = 0; update(.05); } const c = m.ents.find(e => e.final); openChest(m, c); return { dk: G.stats.dk_maze }; });

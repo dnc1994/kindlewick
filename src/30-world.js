@@ -47,9 +47,9 @@ function genWorld() {
     G.plots.push(p); rings[p.ring].push(p);
   }
   const F = [null,
-    [{ k: 'shrine', type: 'B', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
-    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'cache', tier: 3 }]];
+    [{ k: 'shrine', type: 'C', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
+    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'N', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'K', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'cache', tier: 3 }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -116,7 +116,8 @@ function spawnFeature(plot) {
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }
-  } else if (f.type === 'B' || f.type === 'H') { spawnEnv(plot, f, P);
+  } else if ('CNK'.includes(f.type)) { spawnEnv2(plot, f, P);
+  } else if (f.type === 'H') { spawnEnv(plot, f, P);
   } else if (f.type === 'L') {
     const n = f.n = f.tier > 1 ? 5 : 4, o = 6 - (n - 1), g = new Array(n * n).fill(true);
     const press = (i, j) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) g[y * n + x] = !g[y * n + x]; });

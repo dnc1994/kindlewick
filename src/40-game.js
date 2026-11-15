@@ -59,7 +59,7 @@ function hurt(n, fx, fy) {
   }
 }
 function mobDie(map, e) {
-  const d = MOBS[e.k]; kill(map, e);
+  const d = MOBS[e.k]; kill(map, e); if (e.onDie) e.onDie(e);
   const mult = (e.elite ? 4 : 1) * (blazing() ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
   if (e.k === 'glint') { bump('glints'); dropItem(map, 'glow', 6 * st('plots'), e.x, e.y - 4); float(e.x, e.y - 20, 'CAUGHT!', '#f2c14e'); sfx('chest'); addBlaze(30); }
@@ -78,6 +78,7 @@ function mobDie(map, e) {
 }
 function hitMob(map, e, dmg) {
   if (e.pat) { if (!warderHit(e)) return; dmg *= 50; }
+  if (e.one) dmg = 1;
   if (e.shield) { if (G.time - (e.cl || 0) > .8) { e.cl = G.time; float(e.x, e.y - 34, 'SHIELDED. CUT THE VEINS', '#b58ad6'); sfx('nope'); } return; }
   const p = G.p, crit = Math.random() < .12 + tk('crit') / 100; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
   e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
@@ -384,7 +385,7 @@ function canPlace(k, tx, ty) {
   const i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
   if (k === 'bridge') return !m.occ[i] && (m.tiles[i] === T_WATER || m.tiles[i] === T_BRIDGE);
   if ((m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) || m.occ[i]) return false;
-  if (pl.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return false;
+  if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return false;
   if (k === 'path') return true;
   return !m.path[i] && !(Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty);
 }

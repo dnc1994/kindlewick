@@ -75,7 +75,7 @@ SPR.menhir = mk(['...kkkkk....', '..kWWsssk...', '.kWsssssSk..', '.kWssssSSk..',
 SPR.statue = mk(['...kkkkkk...', '..kWWWsssk..', '..kWssssSk..', '..kWssssSk..', '..kksssskk..', '.kWWssssSSk.', '.kWsssssSSk.', '.kWsssssSSk.', '.ksssssssSk.', '..kssssSSk..', '.kkSSSSSSkk.', 'kSSSSSSSSSSk', 'kkkkkkkkkkkk']);
 SPR.secret = (() => { const c = cv(14, 8), x = c.getContext('2d'); x.fillStyle = 'rgba(40,25,15,.09)'; x.fillRect(2, 2, 10, 5); x.fillRect(1, 3, 12, 3); x.fillStyle = 'rgba(40,25,15,.14)'; x.fillRect(4, 3, 2, 1); x.fillRect(8, 5, 2, 1); return c; })();
 NODES.secret = { n: 'Soft Earth', hp: 3, xp: 12, drops: [['glow', 15, 30, 1]] }; MAT.secret = 'd';
-function shrineChestPos(f) { return f.type === 'B' ? [6, 10] : f.type === 'H' ? [f.tx, f.ty] : [6, 6]; }
+function shrineChestPos(f) { return f.type === 'K' ? [6, 10] : f.type === 'N' ? [6, 7] : f.type === 'H' ? [f.tx, f.ty] : [6, 6]; }
 function spawnEnv(plot, f, P) {
   const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT, z = plot.i + 1;
   m.plate = m.plate || new Uint8Array(WORLD * WORLD); m.zone = m.zone || new Uint8Array(WORLD * WORLD);

@@ -566,9 +566,9 @@ function genWorld() {
     G.plots.push(p); rings[p.ring].push(p);
   }
   const F = [null,
-    [{ k: 'shrine', type: 'B', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
-    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'cache', tier: 3 }]];
+    [{ k: 'shrine', type: 'C', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
+    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'N', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'K', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'cache', tier: 3 }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -635,7 +635,8 @@ function spawnFeature(plot) {
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }
-  } else if (f.type === 'B' || f.type === 'H') { spawnEnv(plot, f, P);
+  } else if ('CNK'.includes(f.type)) { spawnEnv2(plot, f, P);
+  } else if (f.type === 'H') { spawnEnv(plot, f, P);
   } else if (f.type === 'L') {
     const n = f.n = f.tier > 1 ? 5 : 4, o = 6 - (n - 1), g = new Array(n * n).fill(true);
     const press = (i, j) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) g[y * n + x] = !g[y * n + x]; });
@@ -797,7 +798,7 @@ function hurt(n, fx, fy) {
   }
 }
 function mobDie(map, e) {
-  const d = MOBS[e.k]; kill(map, e);
+  const d = MOBS[e.k]; kill(map, e); if (e.onDie) e.onDie(e);
   const mult = (e.elite ? 4 : 1) * (blazing() ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
   if (e.k === 'glint') { bump('glints'); dropItem(map, 'glow', 6 * st('plots'), e.x, e.y - 4); float(e.x, e.y - 20, 'CAUGHT!', '#f2c14e'); sfx('chest'); addBlaze(30); }
@@ -816,6 +817,7 @@ function mobDie(map, e) {
 }
 function hitMob(map, e, dmg) {
   if (e.pat) { if (!warderHit(e)) return; dmg *= 50; }
+  if (e.one) dmg = 1;
   if (e.shield) { if (G.time - (e.cl || 0) > .8) { e.cl = G.time; float(e.x, e.y - 34, 'SHIELDED. CUT THE VEINS', '#b58ad6'); sfx('nope'); } return; }
   const p = G.p, crit = Math.random() < .12 + tk('crit') / 100; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
   e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
@@ -1122,7 +1124,7 @@ function canPlace(k, tx, ty) {
   const i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
   if (k === 'bridge') return !m.occ[i] && (m.tiles[i] === T_WATER || m.tiles[i] === T_BRIDGE);
   if ((m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) || m.occ[i]) return false;
-  if (pl.feat && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return false;
+  if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return false;
   if (k === 'path') return true;
   return !m.path[i] && !(Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty);
 }
@@ -2692,7 +2694,7 @@ SPR.menhir = mk(['...kkkkk....', '..kWWsssk...', '.kWsssssSk..', '.kWssssSSk..',
 SPR.statue = mk(['...kkkkkk...', '..kWWWsssk..', '..kWssssSk..', '..kWssssSk..', '..kksssskk..', '.kWWssssSSk.', '.kWsssssSSk.', '.kWsssssSSk.', '.ksssssssSk.', '..kssssSSk..', '.kkSSSSSSkk.', 'kSSSSSSSSSSk', 'kkkkkkkkkkkk']);
 SPR.secret = (() => { const c = cv(14, 8), x = c.getContext('2d'); x.fillStyle = 'rgba(40,25,15,.09)'; x.fillRect(2, 2, 10, 5); x.fillRect(1, 3, 12, 3); x.fillStyle = 'rgba(40,25,15,.14)'; x.fillRect(4, 3, 2, 1); x.fillRect(8, 5, 2, 1); return c; })();
 NODES.secret = { n: 'Soft Earth', hp: 3, xp: 12, drops: [['glow', 15, 30, 1]] }; MAT.secret = 'd';
-function shrineChestPos(f) { return f.type === 'B' ? [6, 10] : f.type === 'H' ? [f.tx, f.ty] : [6, 6]; }
+function shrineChestPos(f) { return f.type === 'K' ? [6, 10] : f.type === 'N' ? [6, 7] : f.type === 'H' ? [f.tx, f.ty] : [6, 6]; }
 function spawnEnv(plot, f, P) {
   const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT, z = plot.i + 1;
   m.plate = m.plate || new Uint8Array(WORLD * WORLD); m.zone = m.zone || new Uint8Array(WORLD * WORLD);
@@ -3321,7 +3323,7 @@ function tickEvents(dt) {
   if (pt < .6 && t >= .6) { if (G.trader) { kill(m, G.trader); G.trader = null; if (G.map === m) toast('tome', 0, 'The trader packs up and walks on.'); } if (G.day >= 3 && G.day % 3 === 0) { G.tide = 1; banner('GLOOM TIDE', 'They come in numbers tonight. Hold until dawn'); sfx('nope'); G.shake = .4; } }
   if (pt > .9 && t < .1 && G.tide) { G.tide = 0; bump('tides'); banner('THE TIDE EBBS', 'Dawn. Something washed up by the Hearth'); sfx('level'); dropItem(m, 'glow', 80 + G.day * 10, 42 * TS + 8, 45 * TS); giveTrinket(dtier()); }
   if (G.tide && G.map === m && darkness() > .3) { G.tideT = (G.tideT || 0) - dt; if (G.tideT <= 0) { G.tideT = 2.6; const a = rnd(6.28), x = p.x + Math.cos(a) * 110, y = p.y + Math.sin(a) * 90, pl = plotAt(Math.floor(x / TS), Math.floor(y / TS)); if (pl && pl.owned && !solid(m, Math.floor(x / TS), Math.floor(y / TS)) && m.ents.filter(e => e.t === 'mob' && e.tide && !e.dead).length < 10) { const pool = BIOME_MOBS[pl.biome].filter(k => MOBS[k].dmg), q = spawnMob(m, pool.length ? pick(pool) : 'gloomling', x, y, { wasHit: true, tide: 1 }); if (Math.random() < .12) { q.elite = true; q.hp *= 6; q.mhp = q.hp; } burst(x, y - 4, ['#6f4a9c', '#3a2548'], 12, 50); } } }
-  if (G.evT > 0) return; G.evT = .5;
+  if (G.evT > 0) return; G.evT = .5; envTick2();
   const tb = $('torchb'); if (tb) tb.style.display = (G.map.under || G.map.dig) && count('torch') ? '' : 'none';
   if (!G.trader && t > .02 && t < .55 && G.day % 2 === 1 && G.day > 1) { for (const [x, y] of [[45, 44], [46, 44], [45, 46], [39, 44], [38, 45], [46, 47]]) if (m.tiles[y * WORLD + x] === T_LAND && !m.occ[y * WORLD + x]) { G.trader = put(m, { t: 'pillar', kind: 'trader' }, x, y); G.sold = {}; if (G.map === m) toast('tome', 0, 'A wandering trader has set up by the Hearth.'); break; } }
   const fm = st('fest'); FESTS.forEach(([k, n, why], i) => { if (!(fm >> i & 1) && st(k) >= n) { G.stats.fest = st('fest') | 1 << i; G.festT = G.time + 180; banner('FESTIVAL', why + '. Every workshop runs at double speed for three minutes'); sfx('level'); } });
@@ -3353,6 +3355,24 @@ function questHTML() {
   if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
   let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
   return L.join('');
+}
+// ---------- overworld shrines that replace the push-stone ones: catch the wisp, the night bloom, the cold ring ----------
+MOBS.shrinewisp = { n: 'Shrine Wisp', hp: 3, dmg: 0, spd: 70, ai: 'flee', xp: 20, sh: 1, drops: [['glow', 20, 30, 1]] }; SPR.shrinewisp = tintSpr(SPR.glint, '#9be3e8', .6);
+SPR.moonbud = [tintSpr(SPR.glowshroom, '#3b2f4a', .7), tintSpr(SPR.glowshroom, '#ffffff', .45)];
+Object.assign(PSPR, { moonbud: () => SPR.moonbud[darkness() > .4 ? 1 : 0], hintstone: () => SPR.menhir }); PLABEL.moonbud = 'TOUCH'; PLABEL.hintstone = 'READ';
+PSTRIKE.moonbud = e => { const pl = G.plots[e.plot]; if (pl.solved) return; if (darkness() > .4) { burst(e.x, e.y - 8, ['#ffffff', '#9be3e8', '#b58ad6'], 24, 80); e.lit = true; solve(pl); } else { float(e.x, e.y - 22, 'CLOSED TIGHT. IT WAITS FOR NIGHT', '#b58ad6'); sfx('nope'); } };
+PSTRIKE.hintstone = e => { toast('tome', 0, 'A ring of cold stones. It wants a light built inside it: a Lamp Post, a Kiln, anything that gives light.'); note(2); };
+function spawnEnv2(plot, f, P) {
+  const cx = plot.px * PLOT + 6, cy = plot.py * PLOT + 6;
+  if (f.type === 'C') { for (const [x, y] of [[3, 3], [9, 3], [3, 9], [9, 9]]) P({ t: 'pillar', kind: 'menhir' }, x, y); if (!plot.solved) { const e = spawnMob(G.over, 'shrinewisp', cx * TS + 8, cy * TS + 8, { guard: true, one: true, wisp: plot.i, onDie: () => { if (!plot.solved) solve(plot); } }); e.hp = e.mhp = f.tier > 1 ? 5 : 3; } }
+  else if (f.type === 'N') { for (const [x, y] of [[4, 4], [8, 4], [4, 8], [8, 8], [6, 3], [6, 9]]) P({ t: 'pillar', kind: 'menhir' }, x, y); P({ t: 'pillar', kind: 'moonbud', lit: !!plot.solved }, 6, 5); }
+  else { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; P({ t: 'pillar', kind: i === 6 ? 'hintstone' : 'menhir' }, 6 + Math.round(Math.cos(a) * 3), 6 + Math.round(Math.sin(a) * 3)); } }
+}
+function envTick2() {
+  const m = G.over;
+  for (const pl of G.plots) { const f = pl.feat; if (!f || f.k !== 'shrine' || !pl.owned || pl.solved) continue; const cx = (pl.px * PLOT + 6) * TS + 8, cy = (pl.py * PLOT + 6) * TS + 8;
+    if (f.type === 'K') { if (G.builds.some(b => BUILD[b.k].light && Math.abs(b.tx - (pl.px * PLOT + 6)) <= 2 && Math.abs(b.ty - (pl.py * PLOT + 6)) <= 2)) solve(pl); }
+    else if (f.type === 'C') { const w = m.ents.find(e => e.wisp === pl.i && !e.dead); if (w && Math.hypot(w.x - cx, w.y - cy) > 5.5 * TS) { burst(w.x, w.y - 4, ['#9be3e8', '#ffffff'], 10, 50); w.x = cx; w.y = cy; burst(cx, cy - 4, ['#9be3e8', '#ffffff'], 10, 50); } } }
 }
 
 // ---- 60-ui.js
