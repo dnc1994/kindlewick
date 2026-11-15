@@ -93,7 +93,7 @@ window.addEventListener('load', () => {
       const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 && !document.body.classList.contains('touch') ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
-      if (G.freeze > 0) G.freeze -= dt; else update(dt);
+      try { if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
       render(dt); uiFrame(dt);
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }

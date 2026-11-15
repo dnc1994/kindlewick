@@ -47,7 +47,7 @@ function breakNode(map, e, byWisp) {
   if (map === G.map) { burst(e.x, e.y - 6, MATFX[MAT[e.k] || 's'][0], e.gild ? 24 : 12, 70); sfx('break'); if (!byWisp) { G.freeze = .035; G.shake = Math.max(G.shake, .08); addBlaze(3); } }
 }
 function hurt(n, fx, fy) {
-  const p = G.p; if (p.inv > 0) return;
+  const p = G.p; if (p.inv > 0) return; if (G.map.course && p.y < G.map.course) { throwBack(G.map); return; }
   p.hp -= n; p.inv = .9; p.regen = 0; G.shake = .25; sfx('hurt'); m2Hurt();
   const d = Math.hypot(p.x - fx, p.y - fy) || 1; p.kx = (p.x - fx) / d * 120; p.ky = (p.y - fy) / d * 120;
   burst(p.x, p.y - 6, ['#d0483f', '#f4ecd8'], 8, 60); UI.dirty = true;
@@ -77,6 +77,7 @@ function mobDie(map, e) {
   }
 }
 function hitMob(map, e, dmg) {
+  if (e.pat) { if (!warderHit(e)) return; dmg *= 50; }
   const p = G.p, crit = Math.random() < .12 + tk('crit') / 100; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
   e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
   const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (!e.boss) { e.kx = (e.x - p.x) / d * 110; e.ky = (e.y - p.y) / d * 110; }
@@ -245,6 +246,7 @@ function updatePlayer(dt) {
 function shoot(e, dx, dy, spd, dmg, col) { G.map.ents.push({ t: 'proj', x: e.x, y: e.y - 5, vx: dx * spd, vy: dy * spd, dmg, col: col || '#b58ad6', life: 3 }); }
 function updateMob(e, dt, m) {
   if (e.stun > 0) { e.stun -= dt; e.hit = .05; return; }
+  if (e.pat) { patrolStep(e, dt, m); return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
   const aggro = d.ai !== 'wander' && ds < (e.boss ? (e.woke ? 500 : 130) : e.wasHit ? 170 : 86) && p.inv < 1.5;

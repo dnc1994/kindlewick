@@ -193,7 +193,7 @@ function resetRoom(e) {
   sfx('tick'); float(e.x, e.y - 18, 'RESET', '#cfc6b8');
 }
 // ---------- entering, leaving, floors ----------
-function setDun(m) { const p = G.p; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_SPIKE) m.tiles[i] = T_FLOOR; G.dun = G.map = m; p.x = m.spawn.x; p.y = m.spawn.y; p.vx = p.vy = p.kx = p.ky = 0; G.autoTg = null; G.path = null; G.fish = null; $('boss').style.display = 'none'; }
+function setDun(m) { const p = G.p; p.sl = null; p.slRest = false; G.alarm = 0; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_SPIKE) m.tiles[i] = T_FLOOR; G.dun = G.map = m; p.x = m.spawn.x; p.y = m.spawn.y; p.vx = p.vy = p.kx = p.ky = 0; G.autoTg = null; G.path = null; G.fish = null; $('boss').style.display = 'none'; }
 function makeDun(kind, depth) { const [W, H] = DSIZE[kind], m = dmap(W, H, kind); GEN[kind](m, depth); wallify(m); return m; }
 function cdLeft(kind) { return Math.max(0, Math.ceil((st('cd_' + kind) - Date.now()) / 1000)); }
 function enterKind(kind) {

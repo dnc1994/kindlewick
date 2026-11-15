@@ -1,0 +1,25 @@
+export default async (page, shot) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.click('#tnew'); await page.waitForTimeout(1800);
+  const ev = (f, a) => page.evaluate(f, a);
+  const step = (sec) => ev((sec) => { for (let i = 0; i < sec * 20; i++) { G.freeze = 0; update(.05); } }, sec);
+  const log = async (l, f, a) => console.log(l, JSON.stringify(await ev(f, a)));
+  await ev(() => { G.glow = 1e6; window.run = n => { for (let i = 0; i < n; i++) { G.freeze = 0; update(.05); } }; window.flood = m => { const W = m.w, seen = new Uint8Array(W * m.h), s = Math.floor(m.spawn.y / 16) * W + Math.floor(m.spawn.x / 16), q = [s]; seen[s] = 1; for (let h = 0; h < q.length; h++) for (const d of [1, -1, W, -W]) { const n = q[h] + d, o = m.occ[n]; if (!seen[n] && m.tiles[n] === 2 && !(o && (o.t === 'gate' || o.t === 'turret'))) { seen[n] = 1; q.push(n); } } return seen; }; });
+  // ----- Vault -----
+  await log('vault gen', () => { enterKind('vault'); const m = G.dun, s = flood(m), W = m.w; return { sealsReach: Object.values(m.wingOf).every(w => s[w.seal.my * W + w.seal.mx + 1]), cps: m.cps.every(c => s[c.ty * W + c.tx]), saws: m.ents.filter(e => e.t === 'saw').length, orbs: m.ents.filter(e => e.orb).length, turrets: m.ents.filter(e => e.t === 'turret').length, mobs: m.ents.filter(e => e.t === 'mob' && !e.boss).length }; });
+  await log('put back', () => { const m = G.dun, p = G.p, r = {}; const hp0 = p.hp; const c = m.cps[0]; p.x = c.tx * 16 + 8; p.y = c.ty * 16 + 10; run(3); r.cp = Math.floor(m.cp.x / 16) === c.tx; const sw = m.ents.find(e => e.t === 'saw' && !e.orb && e.y < 39 * 16); p.inv = 0; p.x = sw.x; p.y = sw.y + 5; run(2); r.hpSame = p.hp === hp0; r.atCp = Math.hypot(p.x - m.cp.x, p.y - m.cp.y) < 4; r.throws = G.stats.throws; return r; });
+  await log('walk a lane for real', () => { const m = G.dun, p = G.p; p.x = 37 * 16 + 8; p.y = 39 * 16; p.inv = 0; m.cp = { x: p.x, y: p.y }; m.cpT = null; const t0 = G.stats.throws || 0; INP.k.w = 1; run(60); INP.k.w = 0; INP.k.d = 1; let reached = false; for (let i = 0; i < 1200 && !reached; i++) { run(1); if (m.cpT) reached = true; } INP.k.d = 0; return { reachedCheckpointJustHoldingRight: reached, throwsOnTheWay: (G.stats.throws || 0) - t0 }; });
+  await ev(() => { const m = G.dun; G.p.x = 13 * 16; G.p.y = 35 * 16 + 10; G.p.inv = 99; }); await step(.6); await shot('f0-pendulum');
+  await ev(() => { const m = G.dun; G.p.x = 61 * 16; G.p.y = 29 * 16 + 10; }); await step(.6); await shot('f1-darts');
+  await log('vault seals', () => { const m = G.dun, S = rs('vault'); for (const s of m.ents.filter(e => e.kind === 'seal')) strike(s); G.p.x = m.spawn.x; G.p.y = m.spawn.y; run(20); const r = { seals: Object.keys(S.seal).length, inner: m.ents.filter(g => g.t === 'gate' && !g.dead).length, ways: m.ents.filter(e => e.warp).length }; const b = m.boss; G.p.inv = 99; G.p.x = b.x; G.p.y = b.y + 40; run(30); const hp = G.p.hp; G.p.inv = 0; hurt(1, b.x, b.y); r.bossHallHurts = G.p.hp === hp - 1; return r; });
+  // ----- Keep -----
+  await log('keep gen', () => { leaveDungeon(); const out = { bad: 0 }; for (let s = 0; s < 20; s++) { G.seed = 300 + s * 11; delete G.stats.rs3_maze; const m = makeDun('maze', 0), f = flood(m), W = m.w; if (!Object.values(m.wingOf).every(w => f[(w.seal.my + 1) * W + w.seal.mx])) out.bad++; if (s === 0) { out.rooms = m.rooms.length; out.warders = m.ents.filter(e => e.pat).length; out.lamps = m.ents.filter(e => e.kind === 'lamp').length; out.others = m.ents.filter(e => e.t === 'mob' && !e.pat && !e.boss).length; out.gates = m.ents.filter(e => e.t === 'gate' && e.lock !== 'seal').length; } } return out; });
+  await log('stealth', () => { delete G.stats.rs3_maze; enterKind('maze'); const m = G.dun, p = G.p, r = {}, w = m.ents.find(e => e.pat); run(5); p.inv = 0;
+    w.pat.wait = 99; w.fa = 0; p.x = w.x + 40; p.y = w.y; run(4); r.seenInFront = w.sees; p.x = w.x - 40; run(4); r.seenBehind = w.sees; r.vrLit = w.vr;
+    for (const l of m.ents.filter(e => e.kind === 'lamp' && e.room === w.room)) strike(l); run(2); r.vrDark = w.vr;
+    p.x = w.x + 30; run(2); const hp0 = w.hp; hitMob(m, w, 10); r.frontBlocked = w.hp === hp0; w.fa = 0; p.x = w.x - 14; hitMob(m, w, 10); r.backstab = !!w.dead;
+    const w2 = m.ents.find(e => e.pat && !e.dead); w2.pat.wait = 99; w2.fa = 0; const h0 = p.hp; for (let i = 0; i < 40; i++) { p.x = w2.x + 30; p.y = w2.y; run(1); if (G.stats.caught) break; } r.caught = G.stats.caught; r.atGate = Math.hypot(p.x - m.spawn.x, p.y - m.spawn.y) < 30; r.hpLost = h0 - p.hp;
+    const s = m.ents.find(e => e.kind === 'seal'); strike(s); r.sealNeedsGuardsGone = !rs('maze').seal[s.dir]; for (const e of m.ents) if (e.pat && e.room === s.room) { e.fa = 0; p.x = e.x - 14; p.y = e.y; hitMob(m, e, 10); } strike(s); r.seal = !!rs('maze').seal[s.dir]; return r; });
+  await ev(() => { const m = G.dun, w = m.ents.find(e => e.pat && !e.dead), r = m.rooms[w.room]; G.p.x = r.mx * 16 + 8; G.p.y = (r.my + 1) * 16; G.p.inv = 99; }); await step(1.5); await shot('f2-keep');
+  console.log('ERRORS', JSON.stringify(errs));
+};

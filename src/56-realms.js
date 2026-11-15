@@ -50,10 +50,11 @@ SPR.swl = { red: tintSpr(SPR.lever, SWCOL.red), blue: tintSpr(SPR.lever, SWCOL.b
 Object.assign(PSPR, { seal: e => SPR.shard[e.lit ? 1 : 0], sw: e => SPR.swl[e.col], fire: () => SPR.brazier, beacon: () => SPR.brazier, timer: () => SPR.swl.timer, res: e => SPR.resd[e.realm] });
 const PLABEL = { lever: 'RESET', statue: 'LOOK', shard: 'TAKE', sun: 'THE BURIED SUN', seal: 'BREAK THE SEAL', sw: 'PULL', fire: 'REST', beacon: 'LIGHT', timer: 'PULL AND RUN', res: 'TALK' };
 const PSTRIKE = { seal: e => strikeSeal(e), sw: e => toggleSw(e.col, e), fire: e => restFire(e), beacon: e => lightBeacon(e), timer: e => pullTimer(e), res: e => resTalk(e) };
-const rs = kind => G.stats['rs2_' + kind] = G.stats['rs2_' + kind] || { seal: {}, open: {}, chest: {}, sw: {}, seen: {}, bc: {}, dug: {}, hint: {}, ls: {}, dugT: [], torch: [], pz: {}, gl: {} };
+const RS0 = () => ({ seal: {}, open: {}, chest: {}, sw: {}, seen: {}, bc: {}, dug: {}, hint: {}, ls: {}, dugT: [], torch: [], pz: {}, gl: {} });
+const rs = kind => { const k = 'rs3_' + kind, d = RS0(), S = G.stats[k] = G.stats[k] || d; for (const f in d) if (S[f] === undefined) S[f] = d[f]; return S; };
 const boonBonus = stat => { let v = 0; for (const k in REALM) if (REALM[k].boon[0] === stat && st('dk_' + k)) v += REALM[k].boon[1]; for (const k in REALM) if (REALM[k].who.stat === stat) v += st('rl_' + k) * REALM[k].who.per; return v; };
 const sealsOf = S => Object.keys(S.seal).length;
-function genRealm(m, kind) { const r0 = Math.random; let h = 0; for (const c of kind) h = h * 31 + c.charCodeAt(0); Math.random = mulberry(G.seed + h); try { if (kind === 'mine') buildDeep(m, rs(kind)); else if (kind === 'temple') buildTemple(m, rs(kind)); else buildRealm(m, kind, REALM[kind], rs(kind)); } finally { Math.random = r0; } }
+function genRealm(m, kind) { const r0 = Math.random; let h = 0; for (const c of kind) h = h * 31 + c.charCodeAt(0); Math.random = mulberry(G.seed + h); try { if (kind === 'mine') buildDeep(m, rs(kind)); else if (kind === 'temple') buildTemple(m, rs(kind)); else if (kind === 'vault') buildVault(m, rs(kind)); else buildRealm(m, kind, REALM[kind], rs(kind)); } finally { Math.random = r0; } }
 function buildRealm(m, kind, T, S) {
   const GW = 7, GH = 7, CW = 13, CH = 11, R = [], Ds = [], used = new Set([3, 10, 17, 24]), key = (x, y) => y * GW + x, tier = m.tier, W = m.w;
   Object.assign(m, { realm: kind, dark: T.dark, tint: null, ts: RT[kind], plate: new Uint8Array(W * m.h), zone: new Uint8Array(W * m.h), need: 1, rooms: R, doors: Ds, pool: T.mobs.concat([pick(POOL[tier])]), seeded: [], keys: 0, wingOf: {} });
@@ -65,7 +66,7 @@ function buildRealm(m, kind, T, S) {
   const free = r => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [r.cx + d[0], r.cy + d[1]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < GW && c[1] < GH && !used.has(key(c[0], c[1])));
   const side = (from, role) => { for (const a of from) { const n = free(a); if (n.length) { const c = pick(n), r = sized(c[0], c[1], role); r.sd = link(a, r); return r; } } return null; };
   const shut = m.shut = (Dr, lock) => { const pt = Math.floor(G.p.y / TS) * W + Math.floor(G.p.x / TS); for (const [x, y] of Dr.t) if (!m.occ[y * W + x] && (lock !== 'sw' || G.map !== m || y * W + x !== pt)) Dr.gates.push(put(m, { t: 'gate', lock, door: Dr, col: lock === 'sw' ? Dr.sw : SPR.gateC[lock] ? lock : null }, x, y)); };
-  const mobs = (r, n, ex) => { for (let i = 0; i < n; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2, r.mx, r.my, 1.5); if (q) dmob(m, pick(m.pool), q[0], q[1], 1, ex).room = r.i; } };
+  const mobs = (r, n, ex) => { if (T.stealth) return; for (let i = 0; i < n; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2, r.mx, r.my, 1.5); if (q) dmob(m, pick(m.pool), q[0], q[1], 1, ex).room = r.i; } };
   const chest = (r, src, n, x, y) => { x = x === undefined ? r.mx : x; y = y === undefined ? r.my : y; if (!dfree(m, x, y)) return; const cid = r.i * 4 + n; put(m, { t: 'chest', tier, src, open: !!S.chest[cid], cid }, x, y); };
   const nodes = (r, n, gild) => { for (let i = 0; i < n; i++) { const q = dpick(m, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, r.mx, r.my, 2); if (!q) continue; const k = pick(ores), id = kind + ':' + (q[1] * W + q[0]), g = Math.random() < gild; if (!G.umined.s[id]) m.seeded.push([id, put(m, { t: 'node', k, hp: NODES[k].hp * (g ? 2 : 1), hit: 0, gild: g }, q[0], q[1])]); } };
   const lever = (r, col) => { const x = dfree(m, r.mx, r.my) ? r.mx : r.mx - 1; put(m, { t: 'pillar', kind: 'sw', col }, x, r.my); };
@@ -92,7 +93,7 @@ function buildRealm(m, kind, T, S) {
   const setR = side(shuffle(R.filter(r => r.wing && r.role !== 'seal' && r.role !== 'treasure' && r.role !== 'key' && r.role !== 'lever')), 'set'); m.setR = setR;
   // fill the rooms
   for (const r of R) {
-    const corners = [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]; if (r.role !== 'blocks' && r.role !== 'trap') for (const [x, y] of corners) torch(m, x, y);
+    const corners = [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]; if (r.role !== 'blocks' && r.role !== 'trap') for (const [x, y] of corners) { if (T.stealth && r.wing) { if (dfree(m, x, y)) put(m, { t: 'pillar', kind: 'lamp', lit: true, room: r.i }, x, y); } else torch(m, x, y); }
     const done = r.wing && S.seal[r.wing];
     if (r.role === 'hub') { put(m, { t: 'portal', tier: 4, exit: true }, r.x + 1, r.y); put(m, { t: 'pillar', kind: 'fire', lit: true }, r.mx - 3, r.my - 2); put(m, { t: 'pillar', kind: 'res', realm: kind }, r.mx + 3, r.my - 2); m.spawn = { x: r.mx * TS + 8, y: (r.my + 1) * TS + 10 }; }
     else if (r.role === 'way' || r.role === 'plain') { mobs(r, 1 + tier); nodes(r, T.cave ? 5 : 2, .2); }
@@ -105,7 +106,7 @@ function buildRealm(m, kind, T, S) {
     else if (r.role === 'key') { mobs(r, 2 + tier); }
     else if (r.role === 'lever') { mobs(r, 1 + tier); }
     else if (r.role === 'treasure') { chest(r, 'room', 0); chest(r, 'room', 1, r.mx + 2, r.my); nodes(r, 4, 1); }
-    else if (r.role === 'seal') { put(m, { t: 'pillar', kind: 'seal', dir: r.wing, room: r.i, lit: !done }, r.mx, r.my); if (!done) { mobs(r, 3, { wasHit: false }); const q = dmob(m, pick(m.pool), r.mx + 2, r.my + 1, 1, {}); q.elite = true; q.hp *= 6; q.mhp = q.hp; q.room = r.i; } else wayPair(m, r.wing); chest(r, 'room', 0, r.x, r.y + r.h - 1); }
+    else if (r.role === 'seal') { put(m, { t: 'pillar', kind: 'seal', dir: r.wing, room: r.i, lit: !done }, r.mx, r.my); if (!done) { mobs(r, 3, { wasHit: false }); if (!T.stealth) { const q = dmob(m, pick(m.pool), r.mx + 2, r.my + 1, 1, {}); q.elite = true; q.hp *= 6; q.mhp = q.hp; q.room = r.i; } } else wayPair(m, r.wing); chest(r, 'room', 0, r.x, r.y + r.h - 1); }
     else if (r.role === 'boss') { if (!S.boss) bossRoom(m, T.boss, r.mx, r.my - 2, r.mx, r.my + 2); else if (!st('dk_' + kind)) put(m, { t: 'chest', tier, src: 'special', final: true, open: false }, r.mx, r.my + 2); }
     else if (r.role === 'watch') { // statues look along rows and columns; the key is buried where the gazes cross
       const sx = r.x + 2 + rint(0, 6), sy = r.y + 2 + rint(0, 4), P = (x, y, dir) => { if (dfree(m, x, y)) put(m, { t: 'pillar', kind: 'statue', dir }, x, y); };
@@ -115,6 +116,7 @@ function buildRealm(m, kind, T, S) {
     if (r.ld && !S.open[r.ld.id]) { const q = dpick(m, r.mx - 2, r.my - 2, r.mx + 2, r.my + 2); if (q) r.ld.lodeN.push(put(m, { t: 'node', k: 'lodestone', hp: NODES.lodestone.hp * tier, hit: 0 }, q[0], q[1])); }
     if (r.beacon) { const q = dpick(m, r.mx - 2, r.my - 2, r.mx + 2, r.my + 2) || [r.mx, r.my]; put(m, { t: 'pillar', kind: 'beacon', room: r.i, lit: !!S.bc[r.i] }, q[0], q[1]); }
     if (r.tl) { const x = dfree(m, r.mx, r.my) ? r.mx : r.mx - 1; put(m, { t: 'pillar', kind: 'timer', door: r.tl }, x, r.my); }
+    if (T.stealth && (r.wing || r.role === 'set')) sentinels(m, r, r.role === 'way' || r.role === 'treasure' ? 1 : r.role === 'set' ? 3 : 2);
     if (r.keyRoom) chest(r, 'key', 2, r.mx + (r.role === 'key' ? 0 : -2), r.my - (r.role === 'key' ? 0 : 1));
     if (r.lv) lever(r, r.lv);
   }
@@ -126,6 +128,7 @@ function buildRealm(m, kind, T, S) {
   }
   let kc = Object.keys(S.dug).length; for (const e of m.ents) if (e.t === 'chest' && e.src === 'key' && e.open) kc++; for (const D of Ds) if (D.lock === 'key' && S.open[D.id]) kc--; m.keys = Math.max(0, kc);
   m.chk = 0; m.rt = 0; m.tick = (m, dt) => { graphTick(m, dt); for (const e of m.ents) if (e.orb) { e.oa += dt * e.os; e.x = e.ocx + Math.cos(e.oa) * e.orb; e.y = e.ocy + Math.sin(e.oa) * e.orb * .8; } realmTick(m, dt); };
+  if (T.stealth) { const t0 = m.tick; m.stealth = 1; m.alert = 0; m.tick = (m, dt) => { t0(m, dt); stealthTick(m, dt); }; }
 }
 function wayPair(m, dir) { // a waystone in the seal room and its twin in the hub
   const h = m.hub, r = m.wingOf[dir].seal, hp = { s: [h.mx + 3, h.y + h.h - 1, -1], w: [h.x, h.my - 2, 1], e: [h.x + h.w - 1, h.my - 2, 1] }[dir], sp = [r.mx + 2, r.my - 1, 1];
@@ -160,7 +163,7 @@ function miniRooms(c) {
   c.fillStyle = '#ffffff'; c.fillRect(Math.round(p.x / TS * k) - 1, Math.round(p.y / TS * k) - 1, 2, 2);
 }
 WING_N.slide = 'the far hall';
-for (const k in REALM) { DSIZE[k] = [93, 79]; GEN[k] = m => genRealm(m, k); }
+for (const k in REALM) { DSIZE[k] = k === 'vault' ? [75, 61] : [93, 79]; GEN[k] = m => genRealm(m, k); }
 FEATS.push(['seal1', 'Sealbreaker', 'Break a seal in any realm', () => [st('seals'), 1], 100], ['seal12', 'Nothing Stays Shut', 'Break all twelve seals', () => [st('seals'), 12], 1500]);
 
 // ---------- wing rules: beacons, the timed gate ----------
@@ -183,7 +186,7 @@ function setPiece(m, r, kind, S, tier, chest) {
     for (const dx of [-3, 3]) { const q = dmob(m, 'orebiter', r.mx + dx, r.my + 2, 1, {}); q.elite = true; q.hp *= 6; q.mhp = q.hp; q.room = r.i; }
   } else if (kind === 'vault') { // the Orrery: a chest inside two rings of saws turning opposite ways
     chest(r, 'special', 3); for (let i = 0; i < 3; i++) m.ents.push({ t: 'saw', x: 0, y: 0, vx: 0, vy: 0, orb: 34, oa: i * 2.094, os: 1.5, ocx: r.mx * TS + 8, ocy: r.my * TS + 8 }); for (let i = 0; i < 4; i++) m.ents.push({ t: 'saw', x: 0, y: 0, vx: 0, vy: 0, orb: 62, oa: i * 1.571, os: -1.05, ocx: r.mx * TS + 8, ocy: r.my * TS + 8 });
-  } else if (kind === 'maze') { r.wave = done ? 9 : 0; if (done) chest(r, 'special', 3); // the Throne Room: three waves behind locked doors
+  } else if (kind === 'maze') { chest(r, 'special', 3); // the Treasury: the best chest in the Keep, under three crossing patrols
   } else if (kind === 'temple') { // the Great Slide: a large stone room; solving it raises a chest
     const z = r.i + 1, L = TEMPLE[4]; for (let y = 0; y < 7; y++) for (let x = 0; x < 9; x++) { const ch = L[y][x], tx = r.x + 1 + x, ty = r.y + 1 + y, i = ty * W + tx; m.zone[i] = z; if (ch === '#') put(m, { t: 'pillar', kind: 'menhir' }, tx, ty); else if (ch === 'P') { m.plate[i] = z; if (done) put(m, { t: 'block', zone: z, hx: tx, hy: ty }, tx, ty); } else if (ch === 'B' && !done) put(m, { t: 'block', zone: z, hx: tx, hy: ty }, tx, ty); }
     put(m, { t: 'pillar', kind: 'lever', zone: z }, r.x, r.y); if (done) { r.st = 2; chest(r, 'special', 3, r.x + r.w - 1, r.y); }
@@ -192,13 +195,10 @@ function setPiece(m, r, kind, S, tier, chest) {
 function setTick(m, S, tx, ty) {
   const r = m.setR; if (!r || S.set) return; const inside = tx > r.x && tx < r.x + r.w - 1 && ty > r.y && ty < r.y + r.h - 1, p = G.p, tier = m.tier;
   const reward = (x, y) => { S.set = 1; put(m, { t: 'chest', tier, src: 'special', open: false, cid: r.i * 4 + 3 }, x, y); banner({ maze: 'THE THRONE ROOM', temple: 'THE GREAT SLIDE', vault: 'THE ORRERY', mine: 'THE MOTHER LODE' }[r.sp], 'A chest rises'); sfx('level'); G.shake = .4; bump('sets'); };
-  if (r.sp === 'maze') {
-    const alive = m.ents.some(e => e.t === 'mob' && !e.dead && e.room === r.i);
-    if (r.wave === 0 && inside) { for (const D of r.doors) m.shut(D, 'fight'); r.wave = 1; float(p.x, p.y - 30, 'THE THRONE ROOM', '#e0584e'); G.shake = .3; sfx('nope'); }
-    else if (r.wave > 0 && r.wave < 9 && !alive) { if (r.wave > 3) { r.wave = 9; for (const D of r.doors) openDoor(m, D, 'fight'); reward(r.mx, r.my); return; } for (let i = 0; i < 2 + r.wave + tier; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2, tx, ty, 2.5); if (q) { const e = dmob(m, pick(m.pool), q[0], q[1], 1, { wasHit: true }); e.room = r.i; if (r.wave === 3 && i < 2) { e.elite = true; e.hp *= 6; e.mhp = e.hp; } burst(e.x, e.y - 4, ['#6f4a9c', '#3a2548'], 10, 50); } } float(p.x, p.y - 30, 'WAVE ' + r.wave + '/3', '#e0584e'); r.wave++; }
+  if (r.sp === 'maze') { const c = m.ents.find(e => e.t === 'chest' && e.cid === r.i * 4 + 3); if (c && c.open) { S.set = 1; bump('sets'); }
   } else if (r.sp === 'temple') { if (platesDone(m, r.i + 1)) { r.st = 2; reward(r.x + r.w - 1, r.y); } }
   else if (r.sp === 'vault') { const c = m.ents.find(e => e.t === 'chest' && e.cid === r.i * 4 + 3); if (c && c.open) { S.set = 1; bump('sets'); } }
   else if (r.sp === 'mine') { const n = m.ents.find(e => e.k === 'motherlode'); if (!n || n.dead) { S.set = 1; bump('sets'); } }
 }
 { const cut = ['pit5', 'pit10', 'well5', 'well15']; for (let i = FEATS.length - 1; i >= 0; i--) if (cut.includes(FEATS[i][0])) FEATS.splice(i, 1); SPECIALS.splice(SPECIALS.indexOf('arena'), 1); }
-FEATS.push(['res1', 'Regular', 'Have a realm resident make you something', () => [st('rl_mine') + st('rl_vault') + st('rl_maze') + st('rl_temple'), 1], 150], ['res12', 'Patron', 'Finish all four residents\' work', () => [st('rl_mine') + st('rl_vault') + st('rl_maze') + st('rl_temple'), 12], 2000], ['sets', 'Sightseer', 'Finish the set piece in every realm', () => [st('sets'), 4], 1000]);
+FEATS.push(['res1', 'Regular', 'Have a realm resident make you something', () => [st('rl_mine') + st('rl_vault') + st('rl_maze') + st('rl_temple'), 1], 150], ['res12', 'Patron', 'Finish all four residents\' work', () => [st('rl_mine') + st('rl_vault') + st('rl_maze') + st('rl_temple'), 12], 2000], ['sets', 'Sightseer', 'Finish the set piece in every realm', () => [st('sets'), 3], 1000]);
