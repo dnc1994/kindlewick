@@ -19,7 +19,7 @@ export default async (page, shot) => {
   // vault: spikes hurt, final chest clears
   await ev(() => { leaveDungeon(); G.stats.cd_vault = 0; enterKind('vault'); G.p.inv = 0; G.p.hp = 5; const m = G.dun; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_SPIKE) { G.p.x = (i % m.w) * 16 + 8; G.p.y = Math.floor(i / m.w) * 16 + 10; break; } });
   await step(4); await log('spiked', () => ({ hp: G.p.hp, inDun: !!G.dun }));
-  await ev(() => { G.p.inv = 9999; const c = G.dun.ents.find(e => e.final); G.p.x = c.x; G.p.y = c.y + 14; openChest(G.dun, c); }); await step(1); await page.waitForTimeout(300); await shot('92-vault-end');
+  await ev(() => { if (!G.dun) { G.stats.cd_vault = 0; enterKind('vault'); } G.p.inv = 9999; hitMob(G.dun, G.dun.boss, 1e9); const c = G.dun.ents.find(e => e.final); G.p.x = c.x; G.p.y = c.y + 14; openChest(G.dun, c); }); await step(1); await page.waitForTimeout(300); await shot('92-vault-end');
   await log('vault', () => ({ dk: G.stats.dk_vault, exits: G.dun.ents.filter(e => e.t === 'portal').length }));
   // temple: real keyboard push on room 0 block
   await ev(() => { leaveDungeon(); G.stats.cd_temple = 0; enterKind('temple'); const b = G.dun.ents.find(e => e.t === 'block' && e.room === 0 && e.tx === 7); G.p.x = b.x - 14; G.p.y = b.y - 4; G._b = b; });

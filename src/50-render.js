@@ -19,6 +19,7 @@ function sprBase(e) { // sprite + whether it is "lit"
     case 'portal': return e.down ? SPR.archK.down : e.kind ? SPR.archK[e.kind] : SPR.arch[e.tier];
     case 'block': return SPR.block;
     case 'gate': return SPR.gate;
+    case 'turret': return SPR.turret;
     case 'pillar': return e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
   }
 }
@@ -38,6 +39,7 @@ function drawEnt(e, ox, oy, t) {
   }
   if (e.t === 'pproj') { drawPProj(e, sx, sy); return; }
   if (e.t === 'npc') { drawNpc(e, sx, sy, t); return; }
+  if (e.t === 'saw') { drawSaw(e, sx, sy, t); return; }
   if (e.t === 'proj') { X.fillStyle = e.col; X.fillRect(sx - 2, sy - 2, 4, 4); X.fillStyle = '#fff'; X.fillRect(sx - 1, sy - 1, 2, 2); return; }
   if (e === G.p) {
     const p = e; if (p.inv > 0 && Math.floor(t * 14) % 2) return;
@@ -127,6 +129,7 @@ function render(dt) {
     else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
   if (over) drawMapUnder(ox, oy, t);
+  drawZones(m, ox, oy);
   // entities, y-sorted
   const list = [p];
   for (const e of m.ents) { if (!(e.x > ox - 44 && e.x < ox + VW + 44 && e.y > oy - 8 && e.y < oy + VH + 90)) continue; if (over && e.tx !== undefined && hiddenByReveal(e, t)) continue; list.push(e); }
@@ -137,7 +140,7 @@ function render(dt) {
     X.fillStyle = '#4fb3bf'; X.fillRect(wx - 2, wy - 1, 5, 3); X.fillRect(wx - 1, wy - 2, 3, 5); X.fillStyle = '#9be3e8'; X.fillRect(wx - 1, wy - 1, 3, 3); X.fillStyle = '#fff'; X.fillRect(wx, wy, 1, 1);
     if (Math.random() < .2) G.fx.push({ x: w.x, y: w.y, vx: rnd(-5, 5), vy: rnd(2, 8), life: .5, col: '#9be3e8', g: 0, sz: 1 });
   }
-  drawMapOver(ox, oy, t); drawM2(ox, oy, t);
+  drawMapOver(ox, oy, t); drawM2(ox, oy, t); drawPets(ox, oy, t);
   // target brackets
   const tg = p.target;
   if (tg && !tg.dead && !G.placing) {
@@ -158,7 +161,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0) + tk('light'));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 40 : 0) + (m.light || 0) + tk('light'));
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }

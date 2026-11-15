@@ -94,7 +94,7 @@ function travel(id) {
 const travelHTML = skip => ['hearth'].concat(awake()).filter(id => id !== skip).map(id => `<button data-act="go:${id}" style="margin:0 6px 6px 0">${id === 'hearth' ? 'The Hearth' : WONDERS[id].n}</button>`).join('');
 function wonderHTML(e) {
   const w = WONDERS[e.id], on = st('w_' + e.id); let h = `<p class="dim" style="margin:0 0 8px">${w.lore}</p>`;
-  if (!on) h += `<div class="row"><img class="ic" style="width:96px;height:auto" src="${urlOf(SPR.wonder[e.id][0])}"><div class="g"><b>Offering</b><br>${costHTML(w.cost)}<br><small>When it wakes: ${w.bless}</small></div><button data-act="wake" ${canAfford(w.cost) ? '' : 'disabled'}>Awaken</button></div>`;
+  if (!on) h += `<div class="row"><img class="ic" style="width:96px;height:auto" src="${urlOf(SPR.wonder[e.id][0])}"><div class="g"><b>Offering</b><br>${costHTML(w.cost)}<br><small>The Gloom will fight to keep it asleep. When it wakes: ${w.bless}</small></div><button data-act="wake" ${canAfford(w.cost) || st('wp_' + e.id) ? '' : 'disabled'}>${st('wp_' + e.id) ? 'Try again' : 'Awaken'}</button></div>`;
   else h += `<p><b style="color:var(--gold)">Awake.</b> ${w.bless}</p><hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML(e.id)}</div>`;
   return h + `<p class="dim">${awake().length}/5 wonders awake. Awake wonders and the Hearth are linked: use any of them to travel.</p>`;
 }

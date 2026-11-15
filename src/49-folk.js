@@ -1,11 +1,11 @@
 // Villagers ("Sparks"): lost folk you free, who move in, change how the base works and have something to say.
 // stats: v_<id> = 1 once they have joined, 2 once their request is done.
 const FOLK = {
-  tallow: { n: 'Tallow', role: 'Carpenter', c: ['#d9a066', '#8a5a3c'], home: 'workbench', perk: 'Workbenches take standing orders (the &infin; button): they keep crafting on their own.', ask: { plank: 30, rope: 10 }, perk2: 'Workbenches are 25% faster.', hint: 'Lost somewhere in the lands next to home.',
+  tallow: { n: 'Tallow', role: 'Carpenter', c: ['#d9a066', '#8a5a3c'], home: 'workbench', perk: 'Workbenches take standing orders (the &infin; button): they keep crafting on their own.', ask: { plank: 30, rope: 10 }, perk2: 'Workbenches are 50% faster.', hint: 'Lost somewhere in the lands next to home.',
     say: ['I forgot my own name for a while. Then I saw a workbench and it came back. Funny, that.', 'Listen. Hammers. That is what a place sounds like when it is being remembered.', 'I measured the whole valley this morning. It is all still here. Imagine.'], thanks: 'Those planks will be a roof by winter. You will see.' },
   marrow: { n: 'Marrow', role: 'Cook', c: ['#e79ac0', '#b56a94'], home: 'hearth', perk: 'The Hearth takes standing orders, and food restores 1 extra heart.', ask: { berry: 30, fish: 8 }, perk2: 'Food restores twice as much.', hint: 'Lost somewhere in the lands next to home.',
     say: ['You look thin. You are a candle, I know, but still.', 'People come back for two things: light and soup. You handle the first.', 'The pot has not been empty in a week. That is how you know a place is real.'], thanks: 'Sit. Eat. No, I know you cannot. Sit anyway.' },
-  ashby: { n: 'Ashby', role: 'Smith', c: ['#9aa0a8', '#6b6f7a'], home: 'kiln', perk: 'Kilns take standing orders: they keep firing on their own.', ask: { ironbar: 15, coal: 20 }, perk2: 'Kilns are 25% faster.', hint: 'Something in the Root Hollow is holding on to someone.',
+  ashby: { n: 'Ashby', role: 'Smith', c: ['#9aa0a8', '#6b6f7a'], home: 'kiln', perk: 'Kilns take standing orders: they keep firing on their own.', ask: { ironbar: 15, coal: 20 }, perk2: 'Kilns are 50% faster.', hint: 'Something in the Root Hollow is holding on to someone.',
     say: ['The dark down there was warm, at least. I do not recommend it.', 'A forge wants company. So do I, though I would not say so.', 'I made a nail today that I am genuinely proud of.'], thanks: 'Good iron. I will not waste it.' },
   juniper: { n: 'Juniper', role: 'Gardener', c: ['#7fb860', '#4f8f4a'], home: 'garden', perk: 'Every garden harvest gives 1 extra.', ask: { fiber: 40, glowcap: 10 }, perk2: 'Gardens grow 50% faster.', hint: 'Asleep wherever the Elderbough sleeps.',
     say: ['I slept in the roots. The tree kept me. I think it thought I was a seed.', 'Things want to grow. Mostly you just have to stop forgetting to look.', 'There are bees again. I did not order bees. I am delighted.'], thanks: 'I will plant these where the light lands in the morning.' },
@@ -29,7 +29,7 @@ SPR.cocoon = mk(FOLK_ROWS, { h: 'P', H: 'V', w: 'K', y: 'p', f: 'p', n: 'V' });
 const met = id => st('v_' + id) > 0, helped = id => st('v_' + id) > 1;
 const staffed = k => STAFF[k] && met(STAFF[k]);
 const litBonus = () => helped('bell') ? 1.75 : 1.5;
-const folkSpeed = k => (k === 'workbench' && helped('tallow')) || (k === 'kiln' && helped('ashby')) ? 1.25 : 1;
+const folkSpeed = k => (k === 'workbench' && helped('tallow')) || (k === 'kiln' && helped('ashby')) ? 1.5 : 1;
 function assignSparks() { // called from genWorld, after features and wonders are placed
   const r = mulberry(G.seed ^ 0xf01c), give = (ring, ids) => { const c = shuffle(G.plots.filter(p => p.ring === ring && !p.feat && !p.spark), r); ids.forEach((id, i) => { if (c[i]) c[i].spark = id; }); };
   give(1, ['tallow', 'marrow']); give(2, ['pip', 'wren']); give(3, ['bell', 'quill']);

@@ -9,7 +9,7 @@ export default async (page, shot) => {
   await ev(() => { const c = G.over.ents.find(e => e.t === 'cocoon' && e.id === 'tallow'); G.p.x = c.x; G.p.y = c.y + 14; G.p.inv = 9999; G.tod = .3; }); await page.waitForTimeout(500); await shot('a0-cocoon');
   await page.keyboard.press(' '); await page.waitForTimeout(700); await shot('a1-freed');
   await log('tallow', () => ({ v: G.stats.v_tallow, npcs: G.over.ents.filter(e => e.t === 'npc').length }));
-  await ev(() => { for (const c of G.over.ents.filter(e => e.t === 'cocoon')) freeSpark(c); enterDungeon(1); const b = G.dun.boss; hitMob(G.dun, b, 99999); openChest(G.dun, G.dun.ents.find(e => e.t === 'chest' && e.src === 'boss')); leaveDungeon(); wake(G.wond.elder); });
+  await ev(() => { for (const c of G.over.ents.filter(e => e.t === 'cocoon')) freeSpark(c); enterDungeon(1); const b = G.dun.boss; hitMob(G.dun, b, 99999); openChest(G.dun, G.dun.ents.find(e => e.t === 'chest' && e.src === 'boss')); leaveDungeon(); finishWake(G.wond.elder); });
   await step(8);
   await log('all', () => ({ folk: G.stats.folk, ids: G.over.ents.filter(e => e.t === 'npc').map(e => e.id).join() }));
   await ev(() => { G.p.x = 42 * 16 + 8; G.p.y = 46 * 16; }); await page.waitForTimeout(600); await shot('a2-town');

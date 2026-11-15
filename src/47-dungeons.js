@@ -28,7 +28,7 @@ function wallify(m) {
 const dfree = (m, x, y) => x > 0 && y > 0 && x < m.w - 1 && y < m.h - 1 && m.tiles[y * m.w + x] === T_FLOOR && !m.occ[y * m.w + x];
 function dpick(m, x0, y0, x1, y1, ax, ay, ar = 0) { for (let i = 0; i < 80; i++) { const x = rint(x0, x1), y = rint(y0, y1); if (dfree(m, x, y) && (!ar || Math.hypot(x - ax, y - ay) > ar)) return [x, y]; } return null; }
 function torch(m, x, y) { if (dfree(m, x, y)) put(m, { t: 'pillar', kind: 'torch', lit: true }, x, y); }
-function dmob(m, k, x, y, scale = 1, extra) { const e = spawnMob(m, k, x * TS + 8, y * TS + 10, Object.assign({ guard: true }, extra)); e.hp *= scale; return e; }
+function dmob(m, k, x, y, scale = 1, extra) { const e = spawnMob(m, k, x * TS + 8, y * TS + 10, Object.assign({ guard: true }, extra)); e.hp *= scale; e.mhp = e.hp; return e; }
 function dnode(m, x, y, pool, gildCh = .2) { const k = pick(pool), g = Math.random() < gildCh; put(m, { t: 'node', k, hp: NODES[k].hp * (g ? 2 : 1), hit: 0, gild: g }, x, y); }
 const orePool = () => ['rock', 'coalrock', 'ironrock', 'goldrock', 'crystal', 'obsidian'].filter(k => (NODES[k].tier || 0) <= G.p.gear.pick);
 function ellipseRoom(m, cx, cy, rx, ry) { for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) if (((x - cx) / (rx + .3)) ** 2 + ((y - cy) / (ry + .3)) ** 2 < 1) dcarve(m, x, y, 1, 1); }
@@ -49,7 +49,7 @@ function genCave(m) { // cellular-automata cave; m.region = floor tiles in walki
 }
 const rxy = (m, k) => [k % m.w, (k / m.w) | 0];
 function spikeLane(m, x0, x1, y, h) { for (let x = x0; x < x1;) { const w = rint(1, 3); for (let i = 0; i < w && x + i < x1; i++) dcarve(m, x + i, y, 1, h, T_SPIKE); x += w + rint(2, 4); } }
-const spikeUp = (tx, ty, t) => ((t * 1 + tx * .33 + ty * .11) % 2.4) < .95;
+const spikeUp = (tx, ty, t) => { const c = (G.dun && G.dun.spk) || 2.4; return ((t + tx * .33 + ty * .11) % c) < c * .4; };
 // ---------- generators ----------
 const GEN = {
   mine(m) {
@@ -203,7 +203,7 @@ function enterKind(kind) {
   setDun(makeDun(kind, depth)); banner(kind === 'well' ? 'DEPTH ' + depth : k.n.toUpperCase(), k.d); sfx('kindle'); save();
 }
 function nextFloor() { const d = G.dun.depth + 1; G.stats.well = Math.max(st('well'), d); if (d >= 5) G.stats.dk_well = 1; setDun(makeDun('well', d)); banner('DEPTH ' + d, d % 5 === 0 ? 'Something guards this floor' : ''); sfx('kindle'); gainXP(10 + d * 2); }
-function dunLeft(m) { if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
+function dunLeft(m) { G.bag2 = {}; if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
 function usePortal(e) { if (e.exit) { leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
 function portalLabel(e) {
   if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;

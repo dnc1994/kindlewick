@@ -13,7 +13,7 @@ export default async (page, shot) => {
   fs.writeFileSync('test/81-overview.png', Buffer.from(b64, 'base64'));
   const tpW = async (id, name) => { await ev((id) => { const e = G.wond[id]; G.p.x = e.x; G.p.y = e.y + 20; G.p.inv = 99; G.tod = .3; }, id); await page.waitForTimeout(500); await shot(name); };
   for (const id of ['elder', 'spire', 'colossus', 'forge', 'lily']) await tpW(id, '82-' + id);
-  await ev(() => { for (const id in G.wond) wake(G.wond[id]); }); await step(3);
+  await ev(() => { for (const id in G.wond) finishWake(G.wond[id]); }); await step(3);
   for (const id of ['elder', 'spire', 'colossus', 'forge', 'lily']) await tpW(id, '83-' + id + '-awake');
   await ev(() => { G.tod = .8; }); await page.waitForTimeout(400); await shot('84-night-aurora');
   await ev(() => { UI.open('wonder', G.wond.lily); }); await page.waitForTimeout(300); await shot('85-panel'); await page.keyboard.press('Escape');

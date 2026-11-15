@@ -25,7 +25,7 @@ const UI = {
       h += ids.length ? `<div class="grid">${ids.map(i => `<div class="slot ${i === this.sel ? 'sel' : ''}" data-act="sel:${i}" data-tip="${ITEMS[i].n}">${img(i)}<span>${fmt(count(i))}</span></div>`).join('')}</div>` : '<p class="dim">Empty. Go hit a tree.</p>';
       if (this.sel) {
         const it = ITEMS[this.sel], n = count(this.sel);
-        h += `<hr><div class="row">${img(this.sel, 'b')}<div class="g"><b>${it.n}</b> x${n}<br><small>${ITEM_DESC[this.sel] || 'A useful material.'}</small><br><span class="cost">${img('glow', 's')}${it.p} each</span></div>
+        h += `<hr><div class="row">${img(this.sel, 'b')}<div class="g"><b>${it.n}</b> x${n}<br><small>${ITEM_DESC[this.sel] || 'A useful material.'}</small><br><span class="cost">${img('glow', 's')}${Math.max(1, Math.floor(it.p * .6))} each</span></div>
         ${it.heal ? `<button data-act="eat:${this.sel}">Eat</button>` : ''}<button data-act="sell:${this.sel}:1">Sell 1</button><button data-act="sell:${this.sel}:10">Sell 10</button><button data-act="sell:${this.sel}:${n}">Sell all</button></div>`;
       }
       h += m2BagHTML();
@@ -36,7 +36,7 @@ const UI = {
       h += '<div class="sk">' + SKILLS.map(b => `<div><h3 style="color:${b.c}">${b.n}</h3>` + b.s.map((s, i) => {
         const own = p.skills[s[0]], avail = !own && (i === 0 || p.skills[b.s[i - 1][0]]);
         return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[2].startsWith('PERK') ? '<span style="color:var(--gold)">&#9733;</span> ' : ''}${s[1]}<small>${s[2].replace('PERK: ', '')}</small></button>`;
-      }).join('') + '</div>').join('') + '</div><p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
+      }).join('') + '</div>').join('') + '</div>' + masteryHTML() + '<p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
@@ -72,7 +72,7 @@ const UI = {
       else if (tab === 'feats') h += featsHTML();
       else if (tab === 'pages') h += pagesHTML();
       else if (tab === 'folk') h += folkHTML();
-      else { h += `<div class="keys"><b>On a phone:</b> drag anywhere to move, hold <b>Act</b> to gather and fight, tap things to use them, tap dark land twice to kindle it.<br><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
+      else { h += `<div class="keys"><b>On a phone:</b> drag anywhere to move, hold <b>Act</b> to gather and fight, tap things to use them, tap dark land twice to kindle it.<br><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon &nbsp; <b>F</b> eat something<br>In a dungeon, hearts do not regrow and falling costs half of what you found on that run.<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
       h += `<p>Your land kept working for ${m >= 60 ? (m / 60).toFixed(1) + ' hours' : m + ' minutes'}:</p><div class="grid">` + Object.keys(a.got).map(i => `<div class="slot" data-tip="${i === 'glow' ? 'Glow' : ITEMS[i].n}">${img(i)}<span>+${fmt(a.got[i])}</span></div>`).join('') + `</div><p style="text-align:right"><button data-act="close">Lovely</button></p>`;
@@ -118,6 +118,7 @@ function act(a) {
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
+    case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
     case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;

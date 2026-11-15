@@ -58,7 +58,7 @@ ICON.bow = mk('..kkkk../.knnnwk./knk..wk./kn..wk../kn.wk.../knwk..../.kk.....');
 const owns = w => w === 'blade' || !!(G.p.weapons || {})[w];
 const curW = () => G.p.weapon || 'blade';
 const ranged = () => curW() === 'bow' || curW() === 'wand';
-const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1) * (1 + tk('dmg') / 100);
+const wdmg = () => GEAR.blade.val[wl(curW())] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1) * (1 + tk('dmg') / 100);
 function setWeapon(w) { if (!owns(w)) return; G.p.weapon = w; sfx('tick'); UI.dirty = true; }
 function cycleWeapon() { const l = Object.keys(WEAPONS).filter(owns); setWeapon(l[(l.indexOf(curW()) + 1) % l.length]); if (l.length < 2) toast('blade', 0, 'Make more weapons at a Workbench.'); }
 function buyWeapon(w) { const c = WEAPONS[w].cost; if (owns(w) || !canAfford(c)) { sfx('nope'); return; } pay(c); (G.p.weapons = G.p.weapons || {})[w] = 1; G.p.weapon = w; bump('weapons'); sfx('level'); banner(WEAPONS[w].n.toUpperCase(), WEAPONS[w].d + ' Q to switch'); }
@@ -87,7 +87,7 @@ function shootAt(e) { // e may be null: fire where the mouse points
   const p = G.p, w = curW(), bz = blazing(), a = e ? Math.atan2(e.y - 5 - (p.y - 6), e.x - p.x) : G.time - INP.mouseT < 2 ? Math.atan2(INP.wy - (p.y - 6), INP.wx - p.x) : (p.face > 0 ? 0 : Math.PI);
   p.sa = a; p.tool = w; p.swing = .12; if (Math.abs(Math.cos(a)) > .2) p.face = Math.cos(a) > 0 ? 1 : -1;
   if (w === 'bow') { p.cd = bz ? .2 : .38; sfx('bow'); G.map.ents.push({ t: 'pproj', k: 'arrow', x: p.x, y: p.y - 6, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, dmg: wdmg() * .8, life: .6 }); }
-  else { p.cd = bz ? .13 : .25; sfx('zap'); G.map.ents.push({ t: 'pproj', k: 'spark', x: p.x, y: p.y - 8, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, dmg: wdmg() * .5, life: .65, home: e, chain: 2, seen: [] }); }
+  else { p.cd = bz ? .16 : .3; sfx('zap'); G.map.ents.push({ t: 'pproj', k: 'spark', x: p.x, y: p.y - 8, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, dmg: wdmg() * .42, life: .65, home: e, chain: 1, seen: [] }); }
 }
 function rangedTarget(useMouse) {
   const p = G.p, R = curW() === 'bow' ? 135 : 100; let best = null, bs = 1e9;

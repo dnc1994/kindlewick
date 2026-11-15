@@ -34,8 +34,8 @@ function moveEnt(e, dx, dy, map, r = 3, fly) {
 function put(map, e, tx, ty) { e.tx = tx; e.ty = ty; e.x = tx * TS + 8; e.y = ty * TS + 14; map.occ[ty * map.w + tx] = e; map.ents.push(e); return e; }
 function kill(map, e) { e.dead = true; map.dirty = true; if (e.tx !== undefined && map.occ[e.ty * map.w + e.tx] === e) map.occ[e.ty * map.w + e.tx] = null; }
 function spawnMob(map, k, x, y, extra) {
-  const d = MOBS[k], m = Object.assign({ t: 'mob', k, x, y, hp: d.hp, hx: x, hy: y, kx: 0, ky: 0, tm: rnd(3), hit: 0, face: 1, cd: rnd(1, 2), dir: rnd(6.28) }, extra);
-  map.ents.push(m); return m;
+  const d = MOBS[k], m = Object.assign({ t: 'mob', k, x, y, hp: d.hp * (d.ai === 'boss' ? 1 + (threat() - 1) * .5 : d.dmg ? threat() : 1), hx: x, hy: y, kx: 0, ky: 0, tm: rnd(3), hit: 0, face: 1, cd: rnd(1, 2), dir: rnd(6.28) }, extra);
+  m.mhp = m.hp; map.ents.push(m); return m;
 }
 
 function genWorld() {
@@ -48,8 +48,8 @@ function genWorld() {
   }
   const F = [null,
     [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
-    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'P', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
+    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -90,7 +90,7 @@ function spawnNode(plot) {
   }
   return false;
 }
-function plotCost() { const n = st('plots'); let c = 20 + n * 22 + n * n * 5; if (has('kindler')) c *= .75; return Math.round(c / 5) * 5; }
+function plotCost() { const n = st('plots'); let c = 20 + n * 30 + n * n * 9; if (has('kindler')) c *= .75; return Math.round(c / 5) * 5; }
 function canKindle(p) {
   if (!p || p.owned) return false;
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const x = p.px + dx, y = p.py + dy; return x >= 0 && y >= 0 && x < GRID && y < GRID && G.plots[y * GRID + x].owned; });
@@ -101,7 +101,7 @@ function kindle(plot, loading) {
   for (let i = 0; i < (plot.ring === 0 ? 4 : 9); i++) spawnNode(plot);
   spawnFeature(plot); spawnCocoon(plot);
 }
-function shrineChestPos(f) { return f.type === 'L' ? [6, 10] : [6, 6]; }
+function shrineChestPos(f) { return f.type === 'L' && f.n === 5 ? [5, 5] : [6, 6]; }
 function spawnChest(plot) {
   const f = plot.feat, [lx, ly] = shrineChestPos(f);
   const c = put(G.over, { t: 'chest', tier: f.tier, src: 'shrine', open: plot.looted, plot: plot.i }, plot.px * PLOT + lx, plot.py * PLOT + ly);
@@ -117,17 +117,18 @@ function spawnFeature(plot) {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }
   } else if (f.type === 'L') {
-    const n = f.n = f.tier > 1 ? 4 : 3, o = 6 - (n - 1), g = new Array(n * n).fill(true);
+    const n = f.n = f.tier > 1 ? 5 : 4, o = 6 - (n - 1), g = new Array(n * n).fill(true);
     const press = (i, j) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) g[y * n + x] = !g[y * n + x]; });
-    if (!plot.solved) do { for (let i = 0; i < (f.tier > 1 ? 5 : 3); i++) press(rint(0, n - 1), rint(0, n - 1)); } while (g.every(v => v));
+    if (!plot.solved) do { for (let i = 0; i < (f.tier > 1 ? 11 : 7); i++) press(rint(0, n - 1), rint(0, n - 1)); } while (g.every(v => v));
     f.grid = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) f.grid.push(P({ t: 'pillar', kind: 'brazier', lit: g[j * n + i], gi: i, gj: j }, o + 2 * i, o + 2 * j));
+  } else if (f.type === 'R') { spawnRelay(plot, f, P);
   } else if (f.type === 'S') {
     [[6, 4], [8, 6], [6, 8], [4, 6]].forEach(([x, y], i) => P({ t: 'pillar', kind: 'chime', ci: i, lit: 0 }, x, y));
-    f.seq = Array.from({ length: f.tier > 1 ? 6 : 4 }, () => rint(0, 3)); f.mode = 'idle'; f.pos = 0; f.tm = 0;
+    f.seq = Array.from({ length: f.tier > 1 ? 8 : 6 }, () => rint(0, 3)); f.rev = f.tier > 1; f.mode = 'idle'; f.pos = 0; f.tm = 0;
   } else if (f.type === 'P') {
-    const n = f.tier > 1 ? 7 : 5, cand = [], got = [];
-    for (let y = 3; y <= 9; y++) for (let x = 3; x <= 9; x++) if (!(x === 6 && y === 6)) cand.push([x, y]);
+    const n = f.tier > 1 ? 12 : 8, cand = [], got = [];
+    for (let y = 2; y <= 10; y++) for (let x = 2; x <= 10; x++) if (!(x === 6 && y === 6)) cand.push([x, y]);
     shuffle(cand);
     for (const c of cand) { if (got.length >= n) break; if (got.every(o => Math.max(Math.abs(o[0] - c[0]), Math.abs(o[1] - c[1])) >= 2)) got.push(c); }
     got.forEach(([x, y], i) => P({ t: 'pillar', kind: 'pip', num: i + 1, lit: plot.solved }, x, y)); f.next = 1; f.n = got.length;
@@ -208,7 +209,7 @@ function save() {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order, tier: b.tier, crop: b.crop })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, wlv: p.wlv, mast: p.mast, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }

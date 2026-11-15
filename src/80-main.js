@@ -11,7 +11,7 @@ function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = 
 function hotkey(k) {
   if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
-  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
+  else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if (k === 'f') eatBest(); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
   else if (k === 't') act('auto'); else if (k === 'm') act('mute');
 }
 window.addEventListener('load', () => {
@@ -20,13 +20,16 @@ window.addEventListener('load', () => {
   try { AU.mute = !!localStorage.getItem('kindlewick_mute'); } catch (e) { }
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(); if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
+    const k = e.key.toLowerCase(); if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab', 'escape'].includes(k)) { e.preventDefault(); if (k === 'escape') e.stopPropagation(); }
     if (!G) return; AU.init();
     if (!e.repeat) { if (k === ' ' || k === 'e') INP.pressed = true; if (k === 'shift') INP.dash = true; hotkey(k); }
     INP.k[k] = true;
   });
   window.addEventListener('keyup', e => { INP.k[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { INP.k = {}; INP.down = false; });
+  // some hosts move keyboard focus away on Esc: take it back as soon as the pointer moves or a key is released
+  const refocus = () => { if (!document.hasFocus()) { try { window.focus(); C.focus({ preventScroll: true }); } catch (e) { } } };
+  C.tabIndex = -1; C.style.outline = 'none'; window.addEventListener('pointermove', refocus); window.addEventListener('keyup', e => { if (e.key === 'Escape') setTimeout(refocus, 0); });
   // one world click (mouse) or tap (touch) at the current INP.wx/wy
   const worldClick = () => {
     if (G.placing) { place(G.placing, Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)); return true; }

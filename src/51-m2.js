@@ -27,6 +27,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
+  const ms = (G.p.mast || {})[stat]; if (ms) v += ms * (stat === 'speed' ? 1 : 3);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -80,7 +81,7 @@ function m2Hurt() {
   for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; G.fx.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, life: .3, col: pick(['#f4ecd8', '#f2c14e']), g: 0, sz: 2 }); }
 }
 // ---------- building tiers, overclock, supply chains ----------
-const TIER_COST = [null, null, { brick: 10, gear: 4, ironbar: 6 }, { goldbar: 8, lens: 2, glowstone: 2 }];
+const TIER_COST = [null, null, { brick: 10, gear: 4, cloth: 4 }, { goldbar: 8, lens: 2, glowstone: 2, bread: 6 }];
 const tierable = b => WORKS[BUILD[b.k].kind] && b.k !== 'hearth';
 function upTier(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
 function overclock(b) { if (!has('overclock') || (b.ocd || 0) > G.time) { sfx('nope'); return; } b.oc = G.time + 15; b.ocd = G.time + 75; sfx('blaze'); burst(b.x, b.y - 10, ['#e58b3a', '#f2c14e'], 20, 80); }
@@ -102,9 +103,8 @@ function m2BagHTML() {
   const p = G.p, T = p.trinkets || [], eq = T.filter(t => t.e).length; let h = `<hr><b>Trinkets</b> <small>${eq}/3 worn. They drop from dungeon chests.</small>`;
   if (!T.length) h += '<br><span class="dim">None yet.</span>';
   T.forEach((t, i) => { h += `<div class="row" style="padding:3px 4px">${img('tr' + t.r)}<div class="g"><b style="color:${RCOL[t.r]}">${t.n}</b> <small>${RARITY[t.r]}</small><br><small>${modText(t)}</small></div><button data-act="teq:${i}" class="${t.e ? 'on' : ''}" ${!t.e && eq >= 3 ? 'disabled' : ''}>${t.e ? 'Worn' : 'Wear'}</button><button data-act="tsalv:${i}" data-tip="Salvage for ${tSalv(t)} Glow">${img('glow', 's')}${tSalv(t)}</button></div>`; });
-  h += '<hr><b>Companion</b><br>';
-  for (const id in PETS) { const d = PETS[id], have = (p.pets || {})[id]; h += have ? `<button data-act="pet:${id}" class="${p.pet === id ? 'on' : ''}" data-tip="${d.d} ${d.how}" style="margin:4px 6px 0 0">${d.n}</button>` : `<button disabled data-tip="${d.need}" style="margin:4px 6px 0 0">??? <small>${d.need}</small></button>`; }
-  if (p.pet) h += `<button data-act="pet:none" style="margin:4px 0 0 0">None</button><br><small>${PETS[p.pet].d}</small>`;
+  h += '<hr><b>Companions</b> <small>Everyone you have found walks with you.</small><br>';
+  for (const id in PETS) { const d = PETS[id], have = (p.pets || {})[id]; h += have ? `<span class="cost" data-tip="${d.how}"><b>${d.n}</b>: ${d.d}</span><br>` : `<button disabled data-tip="${d.need}" style="margin:4px 6px 0 0">??? <small>${d.need}</small></button>`; }
   return h;
 }
 function m2BuildHTML(b) {
