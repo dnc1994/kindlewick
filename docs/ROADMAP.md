@@ -1,6 +1,7 @@
 # Kindlewick: roadmap
 
-Status: **v1.0.0 is out for friends' playtesting (2026-11-15).** A full run took the owner about 1 hour 18 minutes.
+Status: **v1.0.0 is out for friends' playtesting (2026-11-15)** and is what `main` serves. A full run took the owner about 1 hour 18 minutes.
+New work happens on branch **`next`** (version label 1.1.0-dev) and is merged to `main` only when the owner says to release.
 
 Three tracks, in order of attention. **Track 1 is where most of the work goes** (owner, 2026-11-15).
 Balance is not a track: it cuts across everything and is logged in `docs/BALANCE.md`, driven mostly by playtests.
@@ -15,9 +16,15 @@ Balance is not a track: it cuts across everything and is logged in `docs/BALANCE
 - Check the other systems once pacing changes: fishing, trinkets, companions, the museum, the trader, standing
   orders, building tiers. Anything still unneeded gets a purpose or gets cut.
 
-**Bosses** (owner)
-- Every boss should feel significantly more unique and more challenging. Today all eight draw from one shared
-  list of seven moves with different numbers, so by working rule 1 they are the same fight in different skins.
+**Bosses** (owner): first pass built on branch `next` (2026-11-15), not yet played by a person
+- Each boss now has one rule of its own that decides when it can be hurt (`src/61-bosses.js`):
+  Rootmother (rooted and armoured; burn the roots she grows), Cinder King (charges and leaves fire; only hurt
+  after he hits a wall), Gloom Heart (veins grow back and restore the shield), Lodemaw (burrows; only hurt just
+  after it surfaces), Keystone (launches itself across a polished hall; only hurt when stopped), Warden (a fixed
+  core inside turning, reversing arms of blades), Lurker (cannot be hurt from the front; snuff the lamps to blind
+  it), The First Dark (only real in lamplight, and it blows the lamps out).
+- Still to do: play them; tune; give each its own look and tells; decide whether the shared moves underneath
+  (burst, volley, slam) should go entirely.
 
 **Villagers** (owner)
 - Questlines that are more diverse and complex than handing over two resources.

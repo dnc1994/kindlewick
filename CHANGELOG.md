@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (branch `next`, 1.1.0-dev)
+- Bosses: each of the eight now has its own rule for when it can be hurt (see `src/61-bosses.js` and the roadmap). Scripted checks only.
+
 ## 1.0.0 (2026-11-15): first version for outside playtesting
 What the game is at this point:
 - A 7x7 land kindled plot by plot out of the Gloom; six biomes; day and night; gathering, crafting, building tiers,

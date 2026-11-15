@@ -1,4 +1,4 @@
-const VERSION = '1.0.0', BUILD_DATE = '2026-11-15';
+const VERSION = '1.1.0-dev', BUILD_DATE = '2026-11-15';
 'use strict';
 const TS = 16, PLOT = 12, GRID = 7, WORLD = PLOT * GRID;
 const T_LAND = 0, T_WATER = 1, T_FLOOR = 2, T_WALL = 3, T_VOID = 4, T_ICE = 5, T_PAD = 6, T_BRIDGE = 7, T_GRASS = 8, T_SPIKE = 9;

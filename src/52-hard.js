@@ -44,6 +44,7 @@ function bossAI(e, dt, m, dx, dy, ds, d) {
   if (ph > (e.ph || 0)) { e.ph = ph; e.st = 'roar'; e.sT = 1; G.shake = .5; sfx('nope'); sfx('blaze'); float(e.x, e.y - 34, ph === 2 ? 'ENRAGED' : 'ANGERED', '#e0584e'); for (let i = 0; i < 16; i++) R(i / 16 * 6.283, 46); }
   e.sT = (e.sT || 0) - dt;
   if (e.st === 'roar') { e.hit = .05; if (e.sT <= 0) e.st = null; return [0, 0]; }
+  if (BOSSX[e.k]) { const v = BOSSX[e.k](e, dt, m, { ph, frac, rate, dm, R, dx, dy, ds: ds || 1, d }); if (v) return v; }
   if (e.st === 'wind') { e.hit = .05; for (let i = 1; i < 6; i++) if (Math.random() < .5) G.fx.push({ x: e.x + e.cx * i * 16, y: e.y - 6 + e.cy * i * 16, vx: 0, vy: 0, life: .1, col: '#e0584e', g: 0, sz: 2 }); if (e.sT <= 0) { e.st = 'dash'; e.sT = .5; sfx('dash'); } return [0, 0]; }
   if (e.st === 'dash') { if (e.sT <= 0) e.st = null; G.fx.push({ x: e.x, y: e.y - 8, vx: 0, vy: 0, life: .3, col: d.col, g: 0, sz: 2 }); return [e.cx * 190, e.cy * 190]; }
   if (e.st === 'spiral') { e.sa += dt * 4.2; e.sf -= dt; if (e.sf <= 0) { e.sf = .13 * rate; R(e.sa, 56); if (ph) R(e.sa + Math.PI, 56); } if (e.sT <= 0) e.st = null; return [0, 0]; }

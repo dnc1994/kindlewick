@@ -62,5 +62,5 @@ function warderHit(e) { // true if the blow lands: only from behind
   float(e.x, e.y - 26, 'BACKSTAB', '#f2c14e'); bump('stabs'); G.freeze = .06; return true;
 }
 function drawCones(m, ox, oy) {
-  for (const e of m.ents) if (e.pat && !e.dead && e.vr) { const x = e.x - ox, y = e.y - 6 - oy, R = e.vr * TS; X.fillStyle = e.sees ? 'rgba(224,88,78,.30)' : 'rgba(242,193,78,.2)'; X.beginPath(); X.moveTo(x, y); for (let i = 0; i <= 8; i++) { const a = e.fa - .62 + i * .155; let r = R; for (let s = 8; s < R; s += 8) { const t = m.tiles[Math.floor((e.y - 6 + Math.sin(a) * s) / TS) * m.w + Math.floor((e.x + Math.cos(a) * s) / TS)]; if (t !== T_FLOOR) { r = s; break; } } X.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } X.closePath(); X.fill(); }
+  for (const e of m.ents) if ((e.pat || e.cone) && !e.dead && e.vr) { const x = e.x - ox, y = e.y - 6 - oy, R = e.vr * TS; X.fillStyle = e.sees ? 'rgba(224,88,78,.30)' : 'rgba(242,193,78,.2)'; X.beginPath(); X.moveTo(x, y); for (let i = 0; i <= 8; i++) { const a = e.fa - .62 + i * .155; let r = R; for (let s = 8; s < R; s += 8) { const t = m.tiles[Math.floor((e.y - 6 + Math.sin(a) * s) / TS) * m.w + Math.floor((e.x + Math.cos(a) * s) / TS)]; if (t !== T_FLOOR) { r = s; break; } } X.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } X.closePath(); X.fill(); }
 }

@@ -24,6 +24,7 @@ function sprBase(e) { // sprite + whether it is "lit"
   }
 }
 function drawEnt(e, ox, oy, t) {
+  if (e.hide) return;
   const sx = Math.round(e.x - ox), sy = Math.round(e.y - oy);
   if (e.t === 'mob') {
     const d = MOBS[e.k]; let s = SPR[e.k]; if (e.face > 0 && e.k === 'thornback') s = flip(s); if (e.elite) s = big(s);
@@ -72,7 +73,7 @@ function drawEnt(e, ox, oy, t) {
     } else if (e.k === 'delver') { const a = Math.floor(t * 4) % 2; X.fillStyle = '#c7d0d9'; X.fillRect(sx - 1, sy - 3 + a, 2, 3); }
     if (e.q.length) { const r = RECIPES[e.q[0].r]; X.fillStyle = '#1a1423'; const bh = Math.max(h, 16); X.fillRect(sx - 7, sy - bh - 3, 14, 3); X.fillStyle = '#e58b3a'; X.fillRect(sx - 6, sy - bh - 2, Math.round(12 * clamp(e.p / r.t, 0, 1)), 1); }
   } else if (e.t === 'pillar') {
-    if ((e.kind === 'brazier' || e.kind === 'torch' || e.kind === 'fire' || e.kind === 'beacon' || e.kind === 'lamp' || e.kind === 'root') && e.lit) drawFlame(X, sx, sy - 6, 2, t, e.tx);
+    if ((e.kind === 'brazier' || e.kind === 'torch' || e.kind === 'fire' || e.kind === 'beacon' || e.kind === 'lamp' || e.kind === 'root' || e.kind === 'sunlamp') && e.lit) drawFlame(X, sx, sy - 6, 2, t, e.tx);
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
