@@ -88,7 +88,8 @@ function hitMob(map, e, dmg) {
 }
 const CHEST_LOOT = [null, [['ironbar', 2, 4], ['plank', 4, 8], ['jam', 1, 2], ['coal', 4, 8]], [['goldbar', 2, 3], ['gear', 2, 3], ['glass', 3, 5], ['cloth', 2, 3]], [['glowstone', 1, 2], ['goldbar', 3, 5], ['lens', 1, 2], ['crystal', 3, 5]]];
 function openChest(map, e) {
-  if (e.open) return; if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
+  if (e.open) return; if (e.src === 'tide') { e.open = true; G.stats.tideChest = Math.max(0, st('tideChest') - 1); sfx('chest'); G.shake = .2; dropItem(map, 'glow', 80 + G.day * 10, e.x, e.y - 4); const l = pick(CHEST_LOOT[e.tier]); dropItem(map, l[0], rint(l[1], l[2]) * 2, e.x, e.y - 4); giveTrinket(e.tier); burst(e.x, e.y - 6, ['#9be3e8', '#f2c14e', '#ffffff'], 20, 80); setTimeout(() => { if (!e.dead) kill(map, e); }, 4000); return; }
+  if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
   e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 40, 100, 240][t] * m), e.x, e.y);

@@ -827,7 +827,8 @@ function hitMob(map, e, dmg) {
 }
 const CHEST_LOOT = [null, [['ironbar', 2, 4], ['plank', 4, 8], ['jam', 1, 2], ['coal', 4, 8]], [['goldbar', 2, 3], ['gear', 2, 3], ['glass', 3, 5], ['cloth', 2, 3]], [['glowstone', 1, 2], ['goldbar', 3, 5], ['lens', 1, 2], ['crystal', 3, 5]]];
 function openChest(map, e) {
-  if (e.open) return; if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
+  if (e.open) return; if (e.src === 'tide') { e.open = true; G.stats.tideChest = Math.max(0, st('tideChest') - 1); sfx('chest'); G.shake = .2; dropItem(map, 'glow', 80 + G.day * 10, e.x, e.y - 4); const l = pick(CHEST_LOOT[e.tier]); dropItem(map, l[0], rint(l[1], l[2]) * 2, e.x, e.y - 4); giveTrinket(e.tier); burst(e.x, e.y - 6, ['#9be3e8', '#f2c14e', '#ffffff'], 20, 80); setTimeout(() => { if (!e.dead) kill(map, e); }, 4000); return; }
+  if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
   e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 40, 100, 240][t] * m), e.x, e.y);
@@ -3322,9 +3323,10 @@ const FESTS = [['plots', 10, 'Ten plots lit'], ['plots', 25, 'Half the land lit'
 function tickEvents(dt) {
   const m = G.over, p = G.p, t = G.tod, pt = G.ptod === undefined ? t : G.ptod; G.ptod = t; G.evT = (G.evT || 0) - dt;
   if (pt < .6 && t >= .6) { if (G.trader) { kill(m, G.trader); G.trader = null; if (G.map === m) toast('tome', 0, 'The trader packs up and walks on.'); } if (G.day >= 3 && G.day % 3 === 0) { G.tide = 1; banner('GLOOM TIDE', 'They come in numbers tonight, light or no light. Hold until dawn'); sfx('nope'); G.shake = .4; } }
-  if (pt > .9 && t < .1 && G.tide) { G.tide = 0; bump('tides'); banner('THE TIDE EBBS', 'Dawn. Something washed up by the Hearth'); sfx('level'); dropItem(m, 'glow', 80 + G.day * 10, 42 * TS + 8, 45 * TS); giveTrinket(dtier()); }
+  if (pt > .9 && t < .1 && G.tide) { G.tide = 0; bump('tides'); bump('tideChest'); banner('THE TIDE EBBS', 'Dawn. A chest has washed up beside the Hearth'); sfx('level'); }
   if (G.tide && G.map === m && darkness() > .3) { G.tideT = (G.tideT || 0) - dt; if (G.tideT <= 0) { G.tideT = 2.6; const a = rnd(6.28), x = p.x + Math.cos(a) * 110, y = p.y + Math.sin(a) * 90, pl = plotAt(Math.floor(x / TS), Math.floor(y / TS)); if (pl && pl.owned && !solid(m, Math.floor(x / TS), Math.floor(y / TS)) && m.ents.filter(e => e.t === 'mob' && e.tide && !e.dead).length < 10) { const pool = BIOME_MOBS[pl.biome].filter(k => MOBS[k].dmg), q = spawnMob(m, pool.length ? pick(pool) : 'gloomling', x, y, { wasHit: true, tide: 1 }); if (Math.random() < .12) { q.elite = true; q.hp *= 6; q.mhp = q.hp; } burst(x, y - 4, ['#6f4a9c', '#3a2548'], 12, 50); } } }
   if (G.evT > 0) return; G.evT = .5; envTick2();
+  if (st('tideChest') > 0 && !m.ents.some(e => e.src === 'tide' && !e.dead && !e.open)) { for (const [x, y] of [[42, 44], [43, 44], [41, 44], [44, 43], [40, 43], [42, 45], [43, 45], [41, 45], [44, 44], [40, 44]]) if (m.tiles[y * WORLD + x] === T_LAND && !m.occ[y * WORLD + x]) { put(m, { t: 'chest', tier: dtier(), src: 'tide', open: false }, x, y); burst(x * TS + 8, y * TS + 4, ['#9be3e8', '#f2c14e'], 16, 60); break; } }
   const tb = $('torchb'); if (tb) tb.style.display = (G.map.under || G.map.dig) && count('torch') ? '' : 'none';
   if (!G.trader && t > .02 && t < .55 && G.day % 2 === 1 && G.day > 1) { for (const [x, y] of [[45, 44], [46, 44], [45, 46], [39, 44], [38, 45], [46, 47]]) if (m.tiles[y * WORLD + x] === T_LAND && !m.occ[y * WORLD + x]) { G.trader = put(m, { t: 'pillar', kind: 'trader' }, x, y); G.sold = {}; if (G.map === m) toast('tome', 0, 'A wandering trader has set up by the Hearth.'); break; } }
   const fm = st('fest'); FESTS.forEach(([k, n, why], i) => { if (!(fm >> i & 1) && st(k) >= n) { G.stats.fest = st('fest') | 1 << i; G.festT = G.time + 180; banner('FESTIVAL', why + '. Every workshop runs at double speed for three minutes'); sfx('level'); } });
@@ -3353,6 +3355,7 @@ function questHTML() {
   else if (m.story && m.boss && !m.boss.dead) o = [MOBS[m.boss.k].n, 0, 1, m.story === 1 ? 'Burn a way through the roots' : 'Outrun the fire to the last hall'];
   if (o) L.push(`<div><b style="color:var(--cyan,#9be3e8)">${m.name || 'Here'}</b><br>${o[0]} <span class="dim">${o[1]}/${o[2]}</span><small>${o[3]}</small></div>`);
   if (G.tide) L.push('<div><b style="color:#e0584e">Gloom tide</b><small>Hold until dawn</small></div>');
+  if (st('tideChest') > 0) L.push('<div><b style="color:#9be3e8">Tide chest</b><small>Washed up beside the Hearth. Go and open it.</small></div>');
   if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
   let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
   return L.join('');
