@@ -50,3 +50,19 @@ function underTick(m, dt) {
     const o = e.tg; if (!o || o.dead) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < 20) { kill(m, o); const i = L.indexOf(o.ty * m.w + o.tx); if (i >= 0) L.splice(i, 1); e.hp = Math.min(e.mhp, e.hp + 10); e.tg = null; burst(o.x, o.y - 8, ['#1a1423', '#f2c14e'], 12, 50); if (Math.hypot(p.x - o.x, p.y - o.y) < 260) { float(p.x, p.y - 28, 'A LAMPEATER ATE A TORCH', '#e0584e'); sfx('nope'); } } else moveEnt(e, dx / d * 26 * dt, dy / d * 26 * dt, m, 3); }
 }
 FEATS.push(['codex', 'Naturalist', 'Meet and beat 20 kinds of creature', () => [codexN(), 20], 600], ['museum', 'Curator', 'Put 40 things on display', () => [st('museum'), 40], 1200], ['tide', 'Breakwater', 'See a Gloom tide through to dawn', () => [st('tides'), 1], 300], ['trade', 'Good Customer', 'Buy from the wandering trader 5 times', () => [st('trades'), 5], 200]);
+// ---------- quest tracker: the main quest, what this place wants, and what the villagers are asking for ----------
+function questHTML() {
+  const q = QUESTS[G.quest], m = G.map, L = [];
+  if (q) { const [c, n] = q.c(); L.push(`<div><b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small></div>`); } else L.push('<div><b>The land is lit.</b><small>Thank you for playing.</small></div>');
+  let o = null;
+  if (m.dig) { const S = rs('mine'), n = Object.keys(S.ls).length; o = S.boss ? null : n < 3 ? ['Lodestones', n, 3, 'Follow the hum and break them'] : ['The Lodemaw', 0, 1, 'Its den at the bottom is open']; }
+  else if (m.realm) { const S = rs(m.realm), n = sealsOf(S); o = S.boss ? null : n < 3 ? ['Seals', n, 3, { temple: 'Rest on the gold tile in each chamber', vault: 'One at the top of each hall', maze: 'One at the end of each wing. Stay unseen' }[m.realm]] : [MOBS[REALM[m.realm].boss].n, 0, 1, 'The inner door is open']; }
+  else if (m.under) o = st('sunlit') ? null : st('shards') < 5 ? ['Sun shards', st('shards'), 5, 'One under every awakened wonder'] : ['The Buried Sun', 0, 1, 'Under the Hearth'];
+  else if (m.story === 3 && m.boss && !m.boss.dead) o = m.boss.shield ? ['Veins cut', m.cut || 0, 4, 'The Heart is shielded until all four are cut'] : ['The Gloom Heart', 0, 1, 'It can be hurt now'];
+  else if (m.story && m.boss && !m.boss.dead) o = [MOBS[m.boss.k].n, 0, 1, m.story === 1 ? 'Burn a way through the roots' : 'Outrun the fire to the last hall'];
+  if (o) L.push(`<div><b style="color:var(--cyan,#9be3e8)">${m.name || 'Here'}</b><br>${o[0]} <span class="dim">${o[1]}/${o[2]}</span><small>${o[3]}</small></div>`);
+  if (G.tide) L.push('<div><b style="color:#e0584e">Gloom tide</b><small>Hold until dawn</small></div>');
+  if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
+  let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
+  return L.join('');
+}

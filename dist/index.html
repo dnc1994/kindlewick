@@ -28,7 +28,9 @@ img.ic.b{width:48px;height:48px;object-fit:contain}
 #right{position:fixed;right:10px;top:10px;text-align:right;pointer-events:none;background:#1a1423b0;padding:6px;border:2px solid #1a1423}
 #mini{width:112px;height:112px;border:2px solid var(--line);background:var(--ink);display:block;margin-left:auto}
 #clock{margin-top:4px;text-shadow:2px 2px 0 var(--ink)}
-#quest{position:fixed;left:10px;bottom:10px;max-width:300px;padding:8px 10px;pointer-events:none}
+#quest{position:fixed;right:10px;top:176px;width:230px;pointer-events:none}
+#quest>div{background:rgba(26,20,35,.72);border-left:3px solid var(--gold);padding:5px 8px;margin-bottom:5px;font-size:16px;line-height:1.15}
+#quest img{vertical-align:middle;margin-right:2px}
 #quest b{color:var(--gold)} #quest small{color:var(--dim);display:block;margin-top:2px}
 #toasts{position:fixed;left:10px;top:136px;pointer-events:none;display:flex;flex-direction:column;gap:2px}
 .toast{background:#1a1423cc;padding:1px 8px 1px 4px;animation:tin .15s;width:max-content;border-left:3px solid var(--gold)}
@@ -85,7 +87,7 @@ html,body{font-size:16px}img.ic{width:18px;height:18px}img.ic.b{width:36px;heigh
 #hud{left:4px;top:4px;padding:4px 6px}#hearts img{width:15px;height:15px}#xpb{width:96px;height:8px}#blz{width:138px;height:6px}#glow{font-size:18px;margin-top:2px}
 #right{right:4px;top:4px;padding:4px}#mini{width:76px;height:76px}#clock{font-size:14px}
 #toasts{left:4px;top:96px;font-size:14px;max-width:70vw}.toast{white-space:normal;width:auto}
-#quest{left:4px;bottom:50px;max-width:56vw;padding:4px 6px;font-size:14px}#quest small{display:none}
+#quest{left:4px;right:auto;top:auto;bottom:50px;width:auto;max-width:56vw}#quest>div{padding:3px 6px;font-size:13px;margin-bottom:3px}#quest>div:nth-child(n+3){display:none}#quest small{display:none}
 #bar{bottom:4px;gap:3px;width:100vw;justify-content:center;flex-wrap:nowrap}#bar button{font-size:14px;padding:5px 6px;white-space:nowrap}#muteb,#bar [data-act="open:help"]{order:9}
 #cap{bottom:104px;font-size:16px;max-width:92vw}#banner{font-size:26px;top:16%}#banner small{font-size:15px}
 #panel{width:96vw;max-height:78vh;padding:8px}#panel h2{font-size:20px}.row{gap:6px;padding:5px 2px}.sk{grid-template-columns:repeat(2,1fr)}small{font-size:14px}
@@ -100,7 +102,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="buffs" style="color:var(--green);text-shadow:2px 2px 0 var(--ink)"></div><div id="sp"></div></div>
 <div id="right"><canvas id="mini" width="56" height="56"></canvas><div id="clock"></div></div>
 <div id="toasts"></div>
-<div id="quest" class="box"></div>
+<div id="quest"></div>
 <div id="bar">
 <button data-act="open:build" data-tip="Place workshops, helpers and paths"><kbd>B</kbd> Build</button>
 <button data-act="open:bag" data-tip="Your items. Eat or sell them here"><kbd>I</kbd> Bag</button>
@@ -3336,6 +3338,22 @@ function underTick(m, dt) {
     const o = e.tg; if (!o || o.dead) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < 20) { kill(m, o); const i = L.indexOf(o.ty * m.w + o.tx); if (i >= 0) L.splice(i, 1); e.hp = Math.min(e.mhp, e.hp + 10); e.tg = null; burst(o.x, o.y - 8, ['#1a1423', '#f2c14e'], 12, 50); if (Math.hypot(p.x - o.x, p.y - o.y) < 260) { float(p.x, p.y - 28, 'A LAMPEATER ATE A TORCH', '#e0584e'); sfx('nope'); } } else moveEnt(e, dx / d * 26 * dt, dy / d * 26 * dt, m, 3); }
 }
 FEATS.push(['codex', 'Naturalist', 'Meet and beat 20 kinds of creature', () => [codexN(), 20], 600], ['museum', 'Curator', 'Put 40 things on display', () => [st('museum'), 40], 1200], ['tide', 'Breakwater', 'See a Gloom tide through to dawn', () => [st('tides'), 1], 300], ['trade', 'Good Customer', 'Buy from the wandering trader 5 times', () => [st('trades'), 5], 200]);
+// ---------- quest tracker: the main quest, what this place wants, and what the villagers are asking for ----------
+function questHTML() {
+  const q = QUESTS[G.quest], m = G.map, L = [];
+  if (q) { const [c, n] = q.c(); L.push(`<div><b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small></div>`); } else L.push('<div><b>The land is lit.</b><small>Thank you for playing.</small></div>');
+  let o = null;
+  if (m.dig) { const S = rs('mine'), n = Object.keys(S.ls).length; o = S.boss ? null : n < 3 ? ['Lodestones', n, 3, 'Follow the hum and break them'] : ['The Lodemaw', 0, 1, 'Its den at the bottom is open']; }
+  else if (m.realm) { const S = rs(m.realm), n = sealsOf(S); o = S.boss ? null : n < 3 ? ['Seals', n, 3, { temple: 'Rest on the gold tile in each chamber', vault: 'One at the top of each hall', maze: 'One at the end of each wing. Stay unseen' }[m.realm]] : [MOBS[REALM[m.realm].boss].n, 0, 1, 'The inner door is open']; }
+  else if (m.under) o = st('sunlit') ? null : st('shards') < 5 ? ['Sun shards', st('shards'), 5, 'One under every awakened wonder'] : ['The Buried Sun', 0, 1, 'Under the Hearth'];
+  else if (m.story === 3 && m.boss && !m.boss.dead) o = m.boss.shield ? ['Veins cut', m.cut || 0, 4, 'The Heart is shielded until all four are cut'] : ['The Gloom Heart', 0, 1, 'It can be hurt now'];
+  else if (m.story && m.boss && !m.boss.dead) o = [MOBS[m.boss.k].n, 0, 1, m.story === 1 ? 'Burn a way through the roots' : 'Outrun the fire to the last hall'];
+  if (o) L.push(`<div><b style="color:var(--cyan,#9be3e8)">${m.name || 'Here'}</b><br>${o[0]} <span class="dim">${o[1]}/${o[2]}</span><small>${o[3]}</small></div>`);
+  if (G.tide) L.push('<div><b style="color:#e0584e">Gloom tide</b><small>Hold until dawn</small></div>');
+  if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
+  let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
+  return L.join('');
+}
 
 // ---- 60-ui.js
 // DOM interface: HUD, panels, toasts.
@@ -3433,7 +3451,7 @@ const UI = {
     $('hearts').innerHTML = h; $('lvn').textContent = 'LV ' + p.lvl; $('xpf').style.width = (p.xp / xpNeed(p.lvl) * 100) + '%';
     $('glow').innerHTML = img('glow') + ' ' + fmt(G.glow); $('sp').textContent = p.sp ? `${p.sp} skill point${p.sp > 1 ? 's' : ''} (K)` : '';
     const q = QUESTS[G.quest];
-    if (q) { const [c, n] = q.c(); $('quest').innerHTML = `<b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small>`; } else $('quest').innerHTML = '<b>The land is lit.</b><small>Thank you for playing.</small>';
+    { const qh = questHTML(); if (qh !== UI.qh) { UI.qh = qh; $('quest').innerHTML = qh; } }
     $('wpn').innerHTML = `<kbd>Q</kbd> ${img(curW(), 's')} ${WEAPONS[curW()].n}`;
     $('autob').classList.toggle('on', G.auto); $('muteb').classList.toggle('on', !AU.mute);
     const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? (G.dun.name || DUNGEONS[G.dun.tier].n) : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));

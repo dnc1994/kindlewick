@@ -93,7 +93,7 @@ const UI = {
     $('hearts').innerHTML = h; $('lvn').textContent = 'LV ' + p.lvl; $('xpf').style.width = (p.xp / xpNeed(p.lvl) * 100) + '%';
     $('glow').innerHTML = img('glow') + ' ' + fmt(G.glow); $('sp').textContent = p.sp ? `${p.sp} skill point${p.sp > 1 ? 's' : ''} (K)` : '';
     const q = QUESTS[G.quest];
-    if (q) { const [c, n] = q.c(); $('quest').innerHTML = `<b>${q.t}</b> <span class="dim">${Math.min(c, n)}/${n}</span><small>${q.d}</small>`; } else $('quest').innerHTML = '<b>The land is lit.</b><small>Thank you for playing.</small>';
+    { const qh = questHTML(); if (qh !== UI.qh) { UI.qh = qh; $('quest').innerHTML = qh; } }
     $('wpn').innerHTML = `<kbd>Q</kbd> ${img(curW(), 's')} ${WEAPONS[curW()].n}`;
     $('autob').classList.toggle('on', G.auto); $('muteb').classList.toggle('on', !AU.mute);
     const dk = darkness(), t = G.tod; $('clock').textContent = (G.dun ? (G.dun.name || DUNGEONS[G.dun.tier].n) : 'Day ' + G.day + (dk > .4 ? ' ☾ night' : t > .55 ? ' ☼ dusk' : ' ☼'));

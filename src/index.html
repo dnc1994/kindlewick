@@ -28,7 +28,9 @@ img.ic.b{width:48px;height:48px;object-fit:contain}
 #right{position:fixed;right:10px;top:10px;text-align:right;pointer-events:none;background:#1a1423b0;padding:6px;border:2px solid #1a1423}
 #mini{width:112px;height:112px;border:2px solid var(--line);background:var(--ink);display:block;margin-left:auto}
 #clock{margin-top:4px;text-shadow:2px 2px 0 var(--ink)}
-#quest{position:fixed;left:10px;bottom:10px;max-width:300px;padding:8px 10px;pointer-events:none}
+#quest{position:fixed;right:10px;top:176px;width:230px;pointer-events:none}
+#quest>div{background:rgba(26,20,35,.72);border-left:3px solid var(--gold);padding:5px 8px;margin-bottom:5px;font-size:16px;line-height:1.15}
+#quest img{vertical-align:middle;margin-right:2px}
 #quest b{color:var(--gold)} #quest small{color:var(--dim);display:block;margin-top:2px}
 #toasts{position:fixed;left:10px;top:136px;pointer-events:none;display:flex;flex-direction:column;gap:2px}
 .toast{background:#1a1423cc;padding:1px 8px 1px 4px;animation:tin .15s;width:max-content;border-left:3px solid var(--gold)}
@@ -85,7 +87,7 @@ html,body{font-size:16px}img.ic{width:18px;height:18px}img.ic.b{width:36px;heigh
 #hud{left:4px;top:4px;padding:4px 6px}#hearts img{width:15px;height:15px}#xpb{width:96px;height:8px}#blz{width:138px;height:6px}#glow{font-size:18px;margin-top:2px}
 #right{right:4px;top:4px;padding:4px}#mini{width:76px;height:76px}#clock{font-size:14px}
 #toasts{left:4px;top:96px;font-size:14px;max-width:70vw}.toast{white-space:normal;width:auto}
-#quest{left:4px;bottom:50px;max-width:56vw;padding:4px 6px;font-size:14px}#quest small{display:none}
+#quest{left:4px;right:auto;top:auto;bottom:50px;width:auto;max-width:56vw}#quest>div{padding:3px 6px;font-size:13px;margin-bottom:3px}#quest>div:nth-child(n+3){display:none}#quest small{display:none}
 #bar{bottom:4px;gap:3px;width:100vw;justify-content:center;flex-wrap:nowrap}#bar button{font-size:14px;padding:5px 6px;white-space:nowrap}#muteb,#bar [data-act="open:help"]{order:9}
 #cap{bottom:104px;font-size:16px;max-width:92vw}#banner{font-size:26px;top:16%}#banner small{font-size:15px}
 #panel{width:96vw;max-height:78vh;padding:8px}#panel h2{font-size:20px}.row{gap:6px;padding:5px 2px}.sk{grid-template-columns:repeat(2,1fr)}small{font-size:14px}
@@ -100,7 +102,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="buffs" style="color:var(--green);text-shadow:2px 2px 0 var(--ink)"></div><div id="sp"></div></div>
 <div id="right"><canvas id="mini" width="56" height="56"></canvas><div id="clock"></div></div>
 <div id="toasts"></div>
-<div id="quest" class="box"></div>
+<div id="quest"></div>
 <div id="bar">
 <button data-act="open:build" data-tip="Place workshops, helpers and paths"><kbd>B</kbd> Build</button>
 <button data-act="open:bag" data-tip="Your items. Eat or sell them here"><kbd>I</kbd> Bag</button>
