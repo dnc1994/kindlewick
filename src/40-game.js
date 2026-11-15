@@ -387,7 +387,7 @@ function canPlace(k, tx, ty) {
   const i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
   if (k === 'bridge') return !m.occ[i] && (m.tiles[i] === T_WATER || m.tiles[i] === T_BRIDGE);
   if ((m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) || m.occ[i]) return false;
-  if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return false;
+  if (featBlocked(pl, lx, ly)) return false;
   if (k === 'path') return true;
   return !m.path[i] && !(Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty);
 }

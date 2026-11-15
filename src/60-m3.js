@@ -106,7 +106,15 @@ function placeWhy(k, tx, ty) {
   const m = G.over, pl = plotAt(tx, ty), i = ty * WORLD + tx, lx = tx % PLOT, ly = ty % PLOT;
   if (!pl || !pl.owned) return 'NOT YOUR LAND YET'; if (k === 'bridge') return 'BRIDGES GO ON WATER';
   if (m.tiles[i] === T_WATER || m.tiles[i] === T_ICE || m.tiles[i] === T_PAD) return 'WATER'; if (m.tiles[i] !== T_LAND && m.tiles[i] !== T_GRASS) return 'NOT SOLID GROUND';
-  if (m.occ[i]) return 'SOMETHING IS HERE'; if (pl.feat && pl.feat.type !== 'K' && lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10) return 'OLD GROUND. NOTHING CAN BE BUILT HERE';
+  if (m.occ[i]) return 'SOMETHING IS HERE'; if (featBlocked(pl, lx, ly)) return pl.feat.k === 'dungeon' ? 'TOO CLOSE TO THE DOOR' : pl.feat.k === 'shrine' && !pl.solved ? 'SHRINE GROUND. SOLVE IT FIRST' : 'TOO CLOSE';
   if (Math.floor(G.p.x / TS) === tx && Math.floor(G.p.y / TS) === ty) return 'YOU ARE STANDING HERE'; return 'CANNOT BUILD HERE';
 }
 function nearLamp(tx, ty) { if (G.lsT !== G.time) { G.lsT = G.time; G.lsS = lightSources(); } return isLit(tx, ty, G.lsS); }
+// How much ground a feature really needs kept clear. A door or a cache needs its doorstep, not the whole plot.
+function featBlocked(pl, lx, ly) {
+  const f = pl.feat; if (!f) return false; const dx = lx - 6, dy = ly - 6, d = Math.hypot(dx, dy);
+  if (f.k === 'dungeon') return Math.abs(dx) <= 1 && dy >= -1 && dy <= 2;
+  if (f.k === 'cache') return d <= 1.5; if (f.k === 'wonder') return d <= 3.5;
+  if (f.k === 'shrine') return f.type === 'K' ? false : pl.solved ? d <= 1.5 : lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10;
+  return lx >= 2 && lx <= 10 && ly >= 2 && ly <= 10;
+}
