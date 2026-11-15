@@ -48,8 +48,8 @@ function genWorld() {
   }
   const F = [null,
     [{ k: 'shrine', type: 'B', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
-    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
+    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'cache', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'cache', tier: 3 }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }

@@ -72,7 +72,7 @@ function drawEnt(e, ox, oy, t) {
     } else if (e.k === 'delver') { const a = Math.floor(t * 4) % 2; X.fillStyle = '#c7d0d9'; X.fillRect(sx - 1, sy - 3 + a, 2, 3); }
     if (e.q.length) { const r = RECIPES[e.q[0].r]; X.fillStyle = '#1a1423'; const bh = Math.max(h, 16); X.fillRect(sx - 7, sy - bh - 3, 14, 3); X.fillStyle = '#e58b3a'; X.fillRect(sx - 6, sy - bh - 2, Math.round(12 * clamp(e.p / r.t, 0, 1)), 1); }
   } else if (e.t === 'pillar') {
-    if ((e.kind === 'brazier' || e.kind === 'torch') && e.lit) drawFlame(X, sx, sy - 6, 2, t, e.tx);
+    if ((e.kind === 'brazier' || e.kind === 'torch' || e.kind === 'fire' || e.kind === 'beacon') && e.lit) drawFlame(X, sx, sy - 6, 2, t, e.tx);
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
@@ -125,8 +125,8 @@ function render(dt) {
       if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
-    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
-    else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.wtint || m.tint; X.fillRect(sx, sy, 16, 16); } }
+    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage((m.ts ? m.ts.floor : GT.dfloor)[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
+    else if (tile === T_WALL) { X.drawImage(m.ts ? m.ts.wall : GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.wtint || m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
   if (over) { drawMapUnder(ox, oy, t); if (m.plate) drawPlates(m, ox, oy); }
   drawZones(m, ox, oy);

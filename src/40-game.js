@@ -32,7 +32,7 @@ function dropItem(map, item, n, x, y) {
   while (n > 0) { const c = Math.min(per, n); n -= c; const a = rnd(6.28), s = rnd(20, 50); map.ents.push({ t: 'drop', item, n: c, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .7, z: 4, vz: rnd(50, 90), age: 0 }); }
 }
 function breakNode(map, e, byWisp) {
-  const d = NODES[e.k]; kill(map, e); if (e.k === 'secret') { solve(G.plots[e.plot]); return; }
+  const d = NODES[e.k]; kill(map, e); if (e.k === 'secret') { if (e.onDig) e.onDig(e); else solve(G.plots[e.plot]); return; }
   if (e.plot !== undefined && map === G.over) G.plots[e.plot].n--;
   const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1) * (!byWisp && has('moon') && G.night ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) {
