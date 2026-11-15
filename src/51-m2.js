@@ -27,7 +27,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  v += rankBonus(stat);
+  v += rankBonus(stat) + boonBonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }

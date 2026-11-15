@@ -107,7 +107,7 @@ function solve(plot) {
   banner('SHRINE AWAKENED', 'A chest appears'); sfx('level'); gainXP(30 * plot.feat.tier); burst(c.x, c.y - 6, ['#9be3e8', '#f4ecd8'], 24, 80);
 }
 function strike(e) {
-  if (e.kind === 'torch' || e.kind === 'menhir') return; if (e.kind === 'statue') { statueHint(e); return; } if (e.kind === 'shard') { takeShard(e); return; } if (e.kind === 'sun') { strikeSun(e); return; }
+  if (e.kind === 'torch' || e.kind === 'menhir') return; if (PSTRIKE[e.kind]) { PSTRIKE[e.kind](e); return; } if (e.kind === 'statue') { statueHint(e); return; } if (e.kind === 'shard') { takeShard(e); return; } if (e.kind === 'sun') { strikeSun(e); return; }
   if (e.kind === 'lever') { resetRoom(e); return; }
   const plot = G.plots[e.plot], f = plot.feat;
   if (plot.solved) return;

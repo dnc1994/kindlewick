@@ -42,7 +42,7 @@ function genGraph(m, tier, bossK, o) {
     else if (r.role === 'trap') {
       for (const yy of [r.y + 1, r.y + r.h - 2]) m.ents.push({ t: 'saw', x: (r.x + 1) * TS + 8, y: yy * TS + 8, vx: (yy === r.y + 1 ? 1 : -1) * (55 + tier * 8), vy: 0 });
       for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) if (x !== r.mx && x !== r.mx + 1 && dfree(m, x, r.y)) put(m, { t: 'turret', dx: 0, dy: 1, cd: (x % 2) * .8 }, x, r.y);
-      dcarve(m, r.x + 2, r.my - 1, 2, 2, T_SPIKE); dcarve(m, r.x + r.w - 4, r.my + 1, 2, 2, T_SPIKE); m.spk = 1.5; chest(r, 'room', r.x + r.w - 1, r.y + r.h - 1);
+      m.ents.push({ t: 'saw', x: (r.x + 4) * TS + 8, y: (r.y + 3) * TS + 8, vx: -(50 + tier * 8), vy: 0 }); chest(r, 'room', r.x + r.w - 1, r.y + r.h - 1);
     } else if (r.role === 'blocks') {
       const z = r.i + 1; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) m.zone[j * m.w + i] = z;
       for (const [bx, by, px, py] of [[2, 2, 3, 3], [7, 2, 7, 5], [2, 5, 4, 1]].slice(0, 1 + tier > 3 ? 3 : 1 + tier)) { put(m, { t: 'block', zone: z, hx: r.x + bx, hy: r.y + by }, r.x + bx, r.y + by); m.plate[(r.y + py) * m.w + r.x + px] = z; }

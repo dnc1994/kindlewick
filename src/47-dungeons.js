@@ -2,7 +2,7 @@
 const DKINDS = {
   mine: { n: 'The Glittering Deep', d: 'Grab all you can before the Gloom rises', cd: 150, tint: 'rgba(138,90,60,.22)' },
   arena: { n: 'The Howling Pit', d: 'Wave after wave. Leave whenever you like', cd: 120, tint: 'rgba(208,72,63,.16)' },
-  vault: { n: 'The Clockwork Vault', d: 'Mind the spikes. Dash is your friend', cd: 180, tint: 'rgba(90,169,230,.14)' },
+  vault: { n: 'The Clockwork Vault', d: 'Mind the blades', cd: 180, tint: 'rgba(90,169,230,.14)' },
   maze: { n: 'The Lightless Maze', d: 'Your wax marks where you have been', cd: 180, tint: 'rgba(20,10,40,.3)' },
   temple: { n: 'The Sliding Temple', d: 'Push the stones onto the plates', cd: 240, tint: 'rgba(79,179,191,.16)' },
   well: { n: 'The Bottomless Well', d: 'How deep can you go?', cd: 0, tint: 'rgba(58,110,165,.2)' }
@@ -193,7 +193,7 @@ function resetRoom(e) {
   sfx('tick'); float(e.x, e.y - 18, 'RESET', '#cfc6b8');
 }
 // ---------- entering, leaving, floors ----------
-function setDun(m) { const p = G.p; G.dun = G.map = m; p.x = m.spawn.x; p.y = m.spawn.y; p.vx = p.vy = p.kx = p.ky = 0; G.autoTg = null; G.path = null; G.fish = null; $('boss').style.display = 'none'; }
+function setDun(m) { const p = G.p; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_SPIKE) m.tiles[i] = T_FLOOR; G.dun = G.map = m; p.x = m.spawn.x; p.y = m.spawn.y; p.vx = p.vy = p.kx = p.ky = 0; G.autoTg = null; G.path = null; G.fish = null; $('boss').style.display = 'none'; }
 function makeDun(kind, depth) { const [W, H] = DSIZE[kind], m = dmap(W, H, kind); GEN[kind](m, depth); wallify(m); return m; }
 function cdLeft(kind) { return Math.max(0, Math.ceil((st('cd_' + kind) - Date.now()) / 1000)); }
 function enterKind(kind) {
@@ -203,14 +203,14 @@ function enterKind(kind) {
   setDun(makeDun(kind, depth)); banner(kind === 'well' ? 'DEPTH ' + depth : k.n.toUpperCase(), k.d); sfx('kindle'); save();
 }
 function nextFloor() { const d = G.dun.depth + 1; G.stats.well = Math.max(st('well'), d); if (d >= 5) G.stats.dk_well = 1; setDun(makeDun('well', d)); banner('DEPTH ' + d, d % 5 === 0 ? 'Something guards this floor' : ''); sfx('kindle'); gainXP(10 + d * 2); }
-function dunLeft(m) { G.bag2 = {}; if (m && m.under) underLeft(m); if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
-function usePortal(e) { if (e.exit) { if (e.ret) G.ret = e.ret; leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
+function dunLeft(m) { G.bag2 = {}; if (m && m.seeded) underLeft(m); if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
+function usePortal(e) { if (e.warp) { useWarp(e); return; } if (e.exit) { if (e.ret) G.ret = e.ret; leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
 function portalLabel(e) {
-  if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;
+  if (e.warp) return 'WAYSTONE TO ' + e.wn.toUpperCase(); if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;
   const l = cdLeft(e.kind); return l ? 'RESETTLING ' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) : DKINDS[e.kind].n + (e.kind === 'well' && st('well') ? ' (BEST ' + st('well') + ')' : e.kind === 'arena' && st('pit') ? ' (BEST WAVE ' + st('pit') + ')' : '');
 }
 function dunCleared(m, e) { // the final chest of a special dungeon was opened
-  bump('dk_' + m.dk); dropItem(m, 'glow', 80 * m.tier * m.tier, e.x, e.y); gainXP(60 * m.tier); banner(m.name.toUpperCase(), 'Cleared'); sfx('level');
+  bump('dk_' + m.dk); dropItem(m, 'glow', 80 * m.tier * m.tier, e.x, e.y); gainXP(60 * m.tier); banner(m.name.toUpperCase(), REALM[m.dk] ? 'Cleared. ' + REALM[m.dk].boon[2] : 'Cleared'); sfx('level');
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) if (dfree(m, e.tx + a, e.ty + b)) { put(m, { t: 'portal', tier: 4, exit: true }, e.tx + a, e.ty + b); break; }
 }
 function dkBossDown(m, e) { $('boss').style.display = 'none'; put(m, { t: 'chest', tier: m.tier, src: 'special', open: false }, m.cx + 2, m.cy); banner(MOBS[e.k].n.toUpperCase() + ' FALLS', 'Depth ' + m.depth); sfx('level'); G.shake = .6; }

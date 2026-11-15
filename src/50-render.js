@@ -18,7 +18,7 @@ function sprBase(e) { // sprite + whether it is "lit"
     case 'chest': return e.open ? SPR.chestOpen : SPR.chest;
     case 'portal': return e.down ? SPR.archK.down : e.kind ? SPR.archK[e.kind] : SPR.arch[e.tier];
     case 'block': return SPR.block;
-    case 'gate': return SPR.gate;
+    case 'gate': return e.col ? SPR.gateC[e.col] : SPR.gate;
     case 'turret': return SPR.turret;
     case 'pillar': return PSPR[e.kind] ? PSPR[e.kind](e) : e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
   }
@@ -126,7 +126,7 @@ function render(dt) {
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
     } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
-    else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); } }
+    else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.wtint || m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
   if (over) { drawMapUnder(ox, oy, t); if (m.plate) drawPlates(m, ox, oy); }
   drawZones(m, ox, oy);
@@ -179,7 +179,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'pillar' ? ({ lever: 'RESET', statue: 'LOOK', shard: 'TAKE', sun: 'THE BURIED SUN', menhir: '' })[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'pillar' ? PLABEL[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -196,6 +196,7 @@ function render(dt) {
 let miniT = 0;
 function drawMini() {
   const c = $('mini').getContext('2d'); c.fillStyle = '#120e1b'; c.fillRect(0, 0, 56, 56);
+  if (G.map.kind !== 'over' && G.map.rooms) { miniRooms(c); return; }
   if (G.map.kind !== 'over') { c.fillStyle = '#6f4a9c'; c.fillRect(20, 20, 16, 16); c.fillStyle = '#1a1423'; c.fillRect(24, 26, 8, 10); return; }
   for (const pl of G.plots) {
     const x = pl.px * 8, y = pl.py * 8;
