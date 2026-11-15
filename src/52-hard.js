@@ -61,6 +61,7 @@ function bossAI(e, dt, m, dx, dy, ds, d) {
   const s = d.spd * (1 + ph * .3); return [dx / ds * s, dy / ds * s];
 }
 function dkBossDown(m, e) {
+  if (m.under) return underBossDown(m, e);
   $('boss').style.display = 'none'; banner(MOBS[e.k].n.toUpperCase() + ' FALLS', m.dk === 'well' ? 'Depth ' + m.depth : 'Claim your reward'); sfx('level'); G.shake = .6; m.zones = [];
   for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e && m.dk !== 'arena')) kill(m, o);
   if (m.dk === 'arena') { dropItem(m, 'glow', 120 * m.tier, e.x, e.y); giveTrinket(m.tier); return; }
@@ -210,5 +211,5 @@ function drawPets(ox, oy, t) {
     else { let s = big(SPR.pet[k]); if (G.p.face < 0) s = flip(s); if (k === 'tuft') X.drawImage(SPR.shadow[1], x - 6, y - 2); X.drawImage(s, x - 8, y - s.height + 1); }
   }
 }
-function tickHard(dt) { const m = G.map; tickZones(m, dt); if (G.dun && m === G.dun) tickTraps(m, dt); tickShrines(dt); tickTrial(dt); }
+function tickHard(dt) { const m = G.map; tickZones(m, dt); if (G.dun && m === G.dun) tickTraps(m, dt); tickShrines(dt); tickTrial(dt); tickEnv(dt); }
 FEATS.push(['boss5', 'Giant Killer', 'Bring down 5 dungeon bosses', () => [st('bossK'), 5], 500, 1], ['wup', 'Well Armed', 'Raise any weapon to +4', () => [G ? wmax() : 0, 4], 600, 1], ['relay', 'Fleet Flame', 'Complete a relay shrine', () => [st('relays'), 1], 250]);

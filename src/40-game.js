@@ -1,6 +1,6 @@
 // Gameplay: player, combat, gathering, buildings, puzzles, idle systems.
 const INP = { k: {}, mx: 0, my: 0, wx: 0, wy: 0, down: false, pressed: false, mouseT: -9 };
-const maxHP = () => 5 + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0) + tk('hp') + st('wonders');
+const maxHP = () => 5 + (st('sunlit') ? 3 : 0) + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0) + tk('hp') + st('wonders');
 const count = id => G.inv[id] || 0;
 const xpNeed = l => 14 + l * 14 + l * l * 4;
 const bump = (k, n = 1) => G.stats[k] = st(k) + n;
@@ -32,7 +32,7 @@ function dropItem(map, item, n, x, y) {
   while (n > 0) { const c = Math.min(per, n); n -= c; const a = rnd(6.28), s = rnd(20, 50); map.ents.push({ t: 'drop', item, n: c, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .7, z: 4, vz: rnd(50, 90), age: 0 }); }
 }
 function breakNode(map, e, byWisp) {
-  const d = NODES[e.k]; kill(map, e);
+  const d = NODES[e.k]; kill(map, e); if (e.k === 'secret') { solve(G.plots[e.plot]); return; }
   if (e.plot !== undefined && map === G.over) G.plots[e.plot].n--;
   const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1) * (!byWisp && has('moon') && G.night ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) {
@@ -85,7 +85,8 @@ function hitMob(map, e, dmg) {
 }
 const CHEST_LOOT = [null, [['ironbar', 2, 4], ['plank', 4, 8], ['jam', 1, 2], ['coal', 4, 8]], [['goldbar', 2, 3], ['gear', 2, 3], ['glass', 3, 5], ['cloth', 2, 3]], [['glowstone', 1, 2], ['goldbar', 3, 5], ['lens', 1, 2], ['crystal', 3, 5]]];
 function openChest(map, e) {
-  if (e.open) return; e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
+  if (e.open) return; if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
+  e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 40, 100, 240][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
@@ -106,7 +107,7 @@ function solve(plot) {
   banner('SHRINE AWAKENED', 'A chest appears'); sfx('level'); gainXP(30 * plot.feat.tier); burst(c.x, c.y - 6, ['#9be3e8', '#f4ecd8'], 24, 80);
 }
 function strike(e) {
-  if (e.kind === 'torch') return;
+  if (e.kind === 'torch' || e.kind === 'menhir') return; if (e.kind === 'statue') { statueHint(e); return; } if (e.kind === 'shard') { takeShard(e); return; } if (e.kind === 'sun') { strikeSun(e); return; }
   if (e.kind === 'lever') { resetRoom(e); return; }
   const plot = G.plots[e.plot], f = plot.feat;
   if (plot.solved) return;
@@ -139,7 +140,7 @@ function findTarget(useMouse) {
   const p = G.p, m = G.map, cx = p.x, cy = p.y - 5, R = 30; let best = null, bs = 1e9;
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
-  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate' && o.t !== 'turret') sc(o, o.x, o.y - 6); }
+  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && (o.kind === 'torch' || o.kind === 'menhir')) && o.t !== 'block' && !(o.t === 'gate' && o.lock !== 'key') && o.t !== 'turret') sc(o, o.x, o.y - 6); }
   for (const e of m.ents) if ((e.t === 'mob' || e.t === 'npc') && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
@@ -159,7 +160,8 @@ function doAction(e) {
   } else if (e.t === 'mob') attack(e);
   else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
-  else if (e.t === 'build') UI.open('building', e);
+  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else UI.open('building', e); }
+  else if (e.t === 'gate') unlockGate(e);
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'npc') UI.open('npc', e);
   else if (e.t === 'cocoon') freeSpark(e);
@@ -178,7 +180,7 @@ function autoFind() {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= m.h || Math.abs(x - sx) > 16 || Math.abs(y - sy) > 16) continue;
       const o = m.occ[y * W + x];
-      if (o && ((o.t === 'node' && (NODES[o.k].tier || 0) <= tier) || (o.t === 'chest' && !o.open))) {
+      if (o && ((o.t === 'node' && o.k !== 'secret' && (NODES[o.k].tier || 0) <= tier) || (o.t === 'chest' && !o.open))) {
         const path = []; let k = c; while (k !== q[0]) { path.unshift([k % W, (k / W) | 0]); k = _prev[k]; }
         return { tg: o, path };
       }
@@ -239,6 +241,7 @@ function updatePlayer(dt) {
 }
 function shoot(e, dx, dy, spd, dmg, col) { G.map.ents.push({ t: 'proj', x: e.x, y: e.y - 5, vx: dx * spd, vy: dy * spd, dmg, col: col || '#b58ad6', life: 3 }); }
 function updateMob(e, dt, m) {
+  if (e.stun > 0) { e.stun -= dt; e.hit = .05; return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
   const aggro = d.ai !== 'wander' && ds < (e.boss ? (e.woke ? 500 : 130) : e.wasHit ? 170 : 86) && p.inv < 1.5;
@@ -341,7 +344,7 @@ function tickBuilds(dt0, off) {
     }
   }
 }
-function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
+function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = ((G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0)) * (st('sunlit') ? .6 : 1); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
 function nearLamp(tx, ty) { for (const b of G.builds) if ((b.k === 'lamp' || b.k === 'hearth') && Math.abs(b.tx - tx) <= 7 && Math.abs(b.ty - ty) <= 7) return true; return false; }
 function updateSpawns(dt) {
   const m = G.over, owned = G.plots.filter(p => p.owned);

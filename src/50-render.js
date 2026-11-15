@@ -20,7 +20,7 @@ function sprBase(e) { // sprite + whether it is "lit"
     case 'block': return SPR.block;
     case 'gate': return SPR.gate;
     case 'turret': return SPR.turret;
-    case 'pillar': return e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
+    case 'pillar': return PSPR[e.kind] ? PSPR[e.kind](e) : e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
   }
 }
 function drawEnt(e, ox, oy, t) {
@@ -76,7 +76,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { gate: 'LOCKED', cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -125,10 +125,10 @@ function render(dt) {
       if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
-    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk) dunTile(m, tx, ty, sx, sy, tile, t); }
+    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
     else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
-  if (over) drawMapUnder(ox, oy, t);
+  if (over) { drawMapUnder(ox, oy, t); if (m.plate) drawPlates(m, ox, oy); }
   drawZones(m, ox, oy);
   // entities, y-sorted
   const list = [p];
@@ -162,6 +162,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
     L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 40 : 0) + (m.light || 0) + tk('light'));
+    petLights(L); if (m.sun && m.sun.lit) L(m.sun.x, m.sun.y - 10, st('sunlit') ? 200 : 40 + st('shards') * 14);
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
@@ -178,7 +179,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'pillar' ? ({ lever: 'RESET', statue: 'LOOK', shard: 'TAKE', sun: 'THE BURIED SUN', menhir: '' })[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {

@@ -33,10 +33,7 @@ const UI = {
       const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join('');
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
-      h += '<div class="sk">' + SKILLS.map(b => `<div><h3 style="color:${b.c}">${b.n}</h3>` + b.s.map((s, i) => {
-        const own = p.skills[s[0]], avail = !own && (i === 0 || p.skills[b.s[i - 1][0]]);
-        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[2].startsWith('PERK') ? '<span style="color:var(--gold)">&#9733;</span> ' : ''}${s[1]}<small>${s[2].replace('PERK: ', '')}</small></button>`;
-      }).join('') + '</div>').join('') + '</div>' + masteryHTML() + '<p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
+      h += skillsHTML();
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
@@ -115,7 +112,7 @@ function act(a) {
     case 'mute': AU.setMute(!AU.mute); break;
     case 'place': UI.close(); G.placing = x; break;
     case 'sel': UI.sel = x; break;
-    case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
+    case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break; case 'rank': rankUp(x); break; case 'respec': respec(); break; case 'call': callPets(); break; case 'torch': placeTorch(); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;

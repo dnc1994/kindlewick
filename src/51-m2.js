@@ -27,7 +27,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  const ms = (G.p.mast || {})[stat]; if (ms) v += ms * (stat === 'speed' ? 1 : 3);
+  v += rankBonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -103,7 +103,8 @@ function m2BagHTML() {
   const p = G.p, T = p.trinkets || [], eq = T.filter(t => t.e).length; let h = `<hr><b>Trinkets</b> <small>${eq}/3 worn. They drop from dungeon chests.</small>`;
   if (!T.length) h += '<br><span class="dim">None yet.</span>';
   T.forEach((t, i) => { h += `<div class="row" style="padding:3px 4px">${img('tr' + t.r)}<div class="g"><b style="color:${RCOL[t.r]}">${t.n}</b> <small>${RARITY[t.r]}</small><br><small>${modText(t)}</small></div><button data-act="teq:${i}" class="${t.e ? 'on' : ''}" ${!t.e && eq >= 3 ? 'disabled' : ''}>${t.e ? 'Worn' : 'Wear'}</button><button data-act="tsalv:${i}" data-tip="Salvage for ${tSalv(t)} Glow">${img('glow', 's')}${tSalv(t)}</button></div>`; });
-  h += '<hr><b>Companions</b> <small>Everyone you have found walks with you.</small><br>';
+  h += petsHTML() + (count('torch') ? `<hr><button data-act="torch">${img('torch', 's')} Plant a torch (G)</button> <small>${count('torch')} held</small>` : '');
+  return h;
   for (const id in PETS) { const d = PETS[id], have = (p.pets || {})[id]; h += have ? `<span class="cost" data-tip="${d.how}"><b>${d.n}</b>: ${d.d}</span><br>` : `<button disabled data-tip="${d.need}" style="margin:4px 6px 0 0">??? <small>${d.need}</small></button>`; }
   return h;
 }

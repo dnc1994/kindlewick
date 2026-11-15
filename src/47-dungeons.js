@@ -203,8 +203,8 @@ function enterKind(kind) {
   setDun(makeDun(kind, depth)); banner(kind === 'well' ? 'DEPTH ' + depth : k.n.toUpperCase(), k.d); sfx('kindle'); save();
 }
 function nextFloor() { const d = G.dun.depth + 1; G.stats.well = Math.max(st('well'), d); if (d >= 5) G.stats.dk_well = 1; setDun(makeDun('well', d)); banner('DEPTH ' + d, d % 5 === 0 ? 'Something guards this floor' : ''); sfx('kindle'); gainXP(10 + d * 2); }
-function dunLeft(m) { G.bag2 = {}; if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
-function usePortal(e) { if (e.exit) { leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
+function dunLeft(m) { G.bag2 = {}; if (m && m.under) underLeft(m); if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
+function usePortal(e) { if (e.exit) { if (e.ret) G.ret = e.ret; leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
 function portalLabel(e) {
   if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;
   const l = cdLeft(e.kind); return l ? 'RESETTLING ' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) : DKINDS[e.kind].n + (e.kind === 'well' && st('well') ? ' (BEST ' + st('well') + ')' : e.kind === 'arena' && st('pit') ? ' (BEST WAVE ' + st('pit') + ')' : '');

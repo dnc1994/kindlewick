@@ -25,11 +25,11 @@ export default async (page, shot) => {
   // night at home
   await ev(() => { G.tod = .8; G.p.x = 42 * 16; G.p.y = 46 * 16; }); await page.waitForTimeout(400); await shot('24-night');
   // shrines
-  for (const ty of ['L', 'S', 'P']) {
+  for (const ty of ['H']) {
     const pl = await ev((ty) => { const p = G.plots.find(p => p.feat && p.feat.type === ty); G.p.x = (p.px * 12 + 6) * 16 + 8; G.p.y = (p.py * 12 + 9) * 16; G.tod = .3; return p.i; }, ty);
     await page.waitForTimeout(400); await shot('30-shrine' + ty);
     await ev(([pl, ty]) => {
-      const p = G.plots[pl], f = p.feat;
+      const p = G.plots[pl], f = p.feat; if (ty === 'H') { breakNode(G.over, G.over.ents.find(e => e.k === 'secret' && e.plot === pl)); return; }
       if (ty === 'L') { const n = f.n; for (let mask = 0; mask < (1 << (n * n)) && !p.solved; mask++) { const g = f.grid.map(o => o.lit); for (let i = 0; i < n * n; i++) if (mask >> i & 1) for (const o of f.grid) if (Math.abs(o.gi - f.grid[i].gi) + Math.abs(o.gj - f.grid[i].gj) <= 1) g[f.grid.indexOf(o)] = !g[f.grid.indexOf(o)]; if (g.every(v => v)) { for (let i = 0; i < n * n; i++) if (mask >> i & 1) strike(f.grid[i]); } } }
       if (ty === 'S') { strike(f.ents[0]); for (let i = 0; i < 200; i++) update(.05); for (const c of f.seq.slice()) strike(f.ents[c]); }
       if (ty === 'P') { for (let n = 1; n <= f.n; n++) strike(f.ents.find(e => e.num === n)); }

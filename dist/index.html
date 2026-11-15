@@ -103,6 +103,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <button data-act="open:skills" data-tip="Spend skill points"><kbd>K</kbd> Skills</button>
 <button data-act="open:help" data-tip="Journal and controls"><kbd>H</kbd> Journal</button>
 <button id="wpn" data-act="wcycle" data-tip="Switch weapon. Make more at a Workbench."></button>
+<button id="callb" data-act="call" data-tip="Call your companions: each does its special. 20s to recover."><kbd>R</kbd> Call</button>
 <button id="autob" data-act="auto" data-tip="Auto-forage: Wick gathers and fights on its own. Any movement key takes back control."><kbd>T</kbd> Auto</button>
 <button id="muteb" data-act="mute" data-tip="Sound on/off"><kbd>M</kbd> Sound</button>
 </div>
@@ -556,9 +557,9 @@ function genWorld() {
     G.plots.push(p); rings[p.ring].push(p);
   }
   const F = [null,
-    [{ k: 'shrine', type: 'L', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
-    [{ k: 'shrine', type: 'S', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'L', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
-    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'S', tier: 2 }, { k: 'shrine', type: 'P', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
+    [{ k: 'shrine', type: 'B', tier: 1 }, { k: 'dungeon', tier: 1 }, { k: 'dungeon', kind: 'mine' }],
+    [{ k: 'shrine', type: 'H', tier: 1 }, { k: 'shrine', type: 'R', tier: 1 }, { k: 'dungeon', tier: 2 }, { k: 'dungeon', kind: 'arena' }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'vault' }],
+    [{ k: 'dungeon', tier: 3 }, { k: 'shrine', type: 'H', tier: 2 }, { k: 'shrine', type: 'B', tier: 2 }, { k: 'dungeon', kind: 'maze' }, { k: 'dungeon', kind: 'temple' }, { k: 'shrine', type: 'R', tier: 2 }, { k: 'dungeon', kind: 'well' }]];
   for (let d = 1; d <= 3; d++) { shuffle(rings[d], r); F[d].forEach((f, i) => rings[d][i].feat = f); }
   const r2 = mulberry(G.seed ^ 0x5eed);
   for (const b in WONDER_OF) { const c = G.plots.filter(p => p.biome === b && !p.feat && p.ring >= 1); c[Math.floor(r2() * c.length)].feat = { k: 'wonder', id: WONDER_OF[b] }; }
@@ -625,6 +626,7 @@ function spawnFeature(plot) {
   else if (f.k === 'cache') {
     P({ t: 'chest', tier: f.tier, src: 'cache', open: plot.looted }, 6, 6);
     if (!plot.looted) { const pool = BIOME_MOBS[plot.biome].filter(k => k !== 'tuftle'); for (let i = 0; i < 1 + f.tier; i++) spawnMob(m, pool.length ? pick(pool) : 'gloomling', (ox + 4 + i * 2) * TS + 8, (oy + 8) * TS, { guard: true }); }
+  } else if (f.type === 'B' || f.type === 'H') { spawnEnv(plot, f, P);
   } else if (f.type === 'L') {
     const n = f.n = f.tier > 1 ? 5 : 4, o = 6 - (n - 1), g = new Array(n * n).fill(true);
     const press = (i, j) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n) g[y * n + x] = !g[y * n + x]; });
@@ -697,7 +699,7 @@ function newGame(seed, d) {
   genWorld();
   if (d) {
     Object.assign(G, { tod: d.tod, day: d.day, glow: d.glow, inv: d.inv, stats: d.stats, quest: d.quest, auto: !!d.auto });
-    Object.assign(G.p, d.p);
+    Object.assign(G.p, d.p); if (G.p.mast) { let n = 0; for (const k in G.p.mast) n += G.p.mast[k]; G.p.sp += n; delete G.p.mast; } { const p = G.p; for (const b of SKT) for (const q of b.pairs) if (p.skills[q[0]] && p.skills[q[1]]) { delete p.skills[q[1]]; p.sp++; } }
     d.plots.forEach((f, i) => { G.plots[i].solved = !!(f & 2); G.plots[i].looted = !!(f & 4); });
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
@@ -718,7 +720,7 @@ function save() {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order, tier: b.tier, crop: b.crop })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, wlv: p.wlv, mast: p.mast, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, wlv: p.wlv, rk: p.rk, bond: p.bond, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }
@@ -727,7 +729,7 @@ function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY))
 // ---- 40-game.js
 // Gameplay: player, combat, gathering, buildings, puzzles, idle systems.
 const INP = { k: {}, mx: 0, my: 0, wx: 0, wy: 0, down: false, pressed: false, mouseT: -9 };
-const maxHP = () => 5 + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0) + tk('hp') + st('wonders');
+const maxHP = () => 5 + (st('sunlit') ? 3 : 0) + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0) + tk('hp') + st('wonders');
 const count = id => G.inv[id] || 0;
 const xpNeed = l => 14 + l * 14 + l * l * 4;
 const bump = (k, n = 1) => G.stats[k] = st(k) + n;
@@ -759,7 +761,7 @@ function dropItem(map, item, n, x, y) {
   while (n > 0) { const c = Math.min(per, n); n -= c; const a = rnd(6.28), s = rnd(20, 50); map.ents.push({ t: 'drop', item, n: c, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .7, z: 4, vz: rnd(50, 90), age: 0 }); }
 }
 function breakNode(map, e, byWisp) {
-  const d = NODES[e.k]; kill(map, e);
+  const d = NODES[e.k]; kill(map, e); if (e.k === 'secret') { solve(G.plots[e.plot]); return; }
   if (e.plot !== undefined && map === G.over) G.plots[e.plot].n--;
   const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1) * (!byWisp && has('moon') && G.night ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) {
@@ -812,7 +814,8 @@ function hitMob(map, e, dmg) {
 }
 const CHEST_LOOT = [null, [['ironbar', 2, 4], ['plank', 4, 8], ['jam', 1, 2], ['coal', 4, 8]], [['goldbar', 2, 3], ['gear', 2, 3], ['glass', 3, 5], ['cloth', 2, 3]], [['glowstone', 1, 2], ['goldbar', 3, 5], ['lens', 1, 2], ['crystal', 3, 5]]];
 function openChest(map, e) {
-  if (e.open) return; e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
+  if (e.open) return; if (e.src === 'key') { e.open = true; map.keys = (map.keys || 0) + 1; sfx('level'); float(e.x, e.y - 22, 'KEY ' + map.keys + '/' + map.need, '#f2c14e'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 14, 60); return; }
+  e.open = true; sfx('chest'); burst(e.x, e.y - 6, ['#f2c14e', '#ffe9a6'], 20, 80);
   const m = (has('lucky') ? 1.5 : 1) * (e.src === 'room' ? .4 : 1), t = e.tier;
   dropItem(map, 'glow', Math.round([0, 40, 100, 240][t] * m), e.x, e.y);
   shuffle(CHEST_LOOT[t].slice()).slice(0, e.src === 'room' ? 1 : 2).forEach(([it, a, b]) => dropItem(map, it, Math.ceil(rint(a, b) * m), e.x, e.y));
@@ -833,7 +836,7 @@ function solve(plot) {
   banner('SHRINE AWAKENED', 'A chest appears'); sfx('level'); gainXP(30 * plot.feat.tier); burst(c.x, c.y - 6, ['#9be3e8', '#f4ecd8'], 24, 80);
 }
 function strike(e) {
-  if (e.kind === 'torch') return;
+  if (e.kind === 'torch' || e.kind === 'menhir') return; if (e.kind === 'statue') { statueHint(e); return; } if (e.kind === 'shard') { takeShard(e); return; } if (e.kind === 'sun') { strikeSun(e); return; }
   if (e.kind === 'lever') { resetRoom(e); return; }
   const plot = G.plots[e.plot], f = plot.feat;
   if (plot.solved) return;
@@ -866,7 +869,7 @@ function findTarget(useMouse) {
   const p = G.p, m = G.map, cx = p.x, cy = p.y - 5, R = 30; let best = null, bs = 1e9;
   const sc = (e, ex, ey) => { const d = Math.hypot(ex - cx, ey - cy); if (d > R) return; let s = useMouse ? Math.hypot(ex - INP.wx, ey - INP.wy) : d; if (e.t === 'mob') s -= 8; if (s < bs) { bs = s; best = e; } };
   const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
-  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && o.kind === 'torch') && o.t !== 'block' && o.t !== 'gate' && o.t !== 'turret') sc(o, o.x, o.y - 6); }
+  for (let j = ty - 2; j <= ty + 2; j++) for (let i = tx - 2; i <= tx + 2; i++) { if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; const o = m.occ[j * m.w + i]; if (o && !(o.t === 'pillar' && (o.kind === 'torch' || o.kind === 'menhir')) && o.t !== 'block' && !(o.t === 'gate' && o.lock !== 'key') && o.t !== 'turret') sc(o, o.x, o.y - 6); }
   for (const e of m.ents) if ((e.t === 'mob' || e.t === 'npc') && !e.dead) sc(e, e.x, e.y - (e.elite ? 10 : 5));
   if (!best && m.kind === 'over' && !G.fish) return waterTarget(useMouse);
   return best;
@@ -886,7 +889,8 @@ function doAction(e) {
   } else if (e.t === 'mob') attack(e);
   else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
-  else if (e.t === 'build') UI.open('building', e);
+  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else UI.open('building', e); }
+  else if (e.t === 'gate') unlockGate(e);
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'npc') UI.open('npc', e);
   else if (e.t === 'cocoon') freeSpark(e);
@@ -905,7 +909,7 @@ function autoFind() {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= m.h || Math.abs(x - sx) > 16 || Math.abs(y - sy) > 16) continue;
       const o = m.occ[y * W + x];
-      if (o && ((o.t === 'node' && (NODES[o.k].tier || 0) <= tier) || (o.t === 'chest' && !o.open))) {
+      if (o && ((o.t === 'node' && o.k !== 'secret' && (NODES[o.k].tier || 0) <= tier) || (o.t === 'chest' && !o.open))) {
         const path = []; let k = c; while (k !== q[0]) { path.unshift([k % W, (k / W) | 0]); k = _prev[k]; }
         return { tg: o, path };
       }
@@ -966,6 +970,7 @@ function updatePlayer(dt) {
 }
 function shoot(e, dx, dy, spd, dmg, col) { G.map.ents.push({ t: 'proj', x: e.x, y: e.y - 5, vx: dx * spd, vy: dy * spd, dmg, col: col || '#b58ad6', life: 3 }); }
 function updateMob(e, dt, m) {
+  if (e.stun > 0) { e.stun -= dt; e.hit = .05; return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
   const aggro = d.ai !== 'wander' && ds < (e.boss ? (e.woke ? 500 : 130) : e.wasHit ? 170 : 86) && p.inv < 1.5;
@@ -1068,7 +1073,7 @@ function tickBuilds(dt0, off) {
     }
   }
 }
-function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = (G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
+function darkness() { const t = G.tod; if (G.map.kind === 'dun') return G.map.dark || .8; const n = ((G.p.relics.dawn ? .45 : .62) - (st('w_spire') ? .12 : 0)) * (st('sunlit') ? .6 : 1); return t < .6 ? 0 : t < .7 ? (t - .6) * 10 * n : t < .92 ? n : (1 - t) / .08 * n; }
 function nearLamp(tx, ty) { for (const b of G.builds) if ((b.k === 'lamp' || b.k === 'hearth') && Math.abs(b.tx - tx) <= 7 && Math.abs(b.ty - ty) <= 7) return true; return false; }
 function updateSpawns(dt) {
   const m = G.over, owned = G.plots.filter(p => p.owned);
@@ -1686,8 +1691,8 @@ function enterKind(kind) {
   setDun(makeDun(kind, depth)); banner(kind === 'well' ? 'DEPTH ' + depth : k.n.toUpperCase(), k.d); sfx('kindle'); save();
 }
 function nextFloor() { const d = G.dun.depth + 1; G.stats.well = Math.max(st('well'), d); if (d >= 5) G.stats.dk_well = 1; setDun(makeDun('well', d)); banner('DEPTH ' + d, d % 5 === 0 ? 'Something guards this floor' : ''); sfx('kindle'); gainXP(10 + d * 2); }
-function dunLeft(m) { G.bag2 = {}; if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
-function usePortal(e) { if (e.exit) { leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
+function dunLeft(m) { G.bag2 = {}; if (m && m.under) underLeft(m); if (m) m.zones = []; if (m && m.dk && DKINDS[m.dk].cd) G.stats['cd_' + m.dk] = Date.now() + DKINDS[m.dk].cd * 1000; }
+function usePortal(e) { if (e.exit) { if (e.ret) G.ret = e.ret; leaveDungeon(); sfx('kindle'); } else if (e.down) nextFloor(); else if (e.kind) enterKind(e.kind); else enterDungeon(e.tier); }
 function portalLabel(e) {
   if (e.exit) return 'LEAVE'; if (e.down) return 'DESCEND'; if (!e.kind) return DUNGEONS[e.tier].n;
   const l = cdLeft(e.kind); return l ? 'RESETTLING ' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) : DKINDS[e.kind].n + (e.kind === 'well' && st('well') ? ' (BEST ' + st('well') + ')' : e.kind === 'arena' && st('pit') ? ' (BEST WAVE ' + st('pit') + ')' : '');
@@ -1981,7 +1986,7 @@ function sprBase(e) { // sprite + whether it is "lit"
     case 'block': return SPR.block;
     case 'gate': return SPR.gate;
     case 'turret': return SPR.turret;
-    case 'pillar': return e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
+    case 'pillar': return PSPR[e.kind] ? PSPR[e.kind](e) : e.kind === 'lever' ? SPR.lever : e.kind === 'chime' ? SPR.chime[e.ci] : e.kind === 'pip' ? SPR.pipstone : SPR.brazier;
   }
 }
 function drawEnt(e, ox, oy, t) {
@@ -2037,7 +2042,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.kind === 'pip') ptext(X, e.num, sx, sy - 8, e.lit ? '#9be3e8' : '#ffffff', true, null);
   } else if (e.t === 'portal' && Math.random() < .1) G.fx.push({ x: e.x + rnd(-3, 3), y: e.y - 4, vx: rnd(-3, 3), vy: -12, life: .7, col: e.exit ? '#9be3e8' : '#b58ad6', g: 0, sz: 1 });
 }
-const LABEL = { cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
+const LABEL = { gate: 'LOCKED', cocoon: 'SOMEONE IS IN THERE', wonder: 'WONDER', water: 'FISH', build: 'USE', chest: 'OPEN', portal: 'ENTER', pillar: 'STRIKE' };
 function render(dt) {
   const p = G.p, m = G.map, t = G.time, over = m.kind === 'over';
   const cx = p.x - VW / 2, cy = p.y - 8 - VH / 2;
@@ -2086,10 +2091,10 @@ function render(dt) {
       if (!own(tx - 1, ty)) X.drawImage(SPR.fringe[3], sx, sy);
       if (!own(tx + 1, ty)) X.drawImage(SPR.fringe[1], sx, sy);
       if (front) { X.fillStyle = 'rgba(255,233,166,.6)'; X.fillRect(sx, sy, 16, 16); }
-    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk) dunTile(m, tx, ty, sx, sy, tile, t); }
+    } else if (tile === T_FLOOR || tile === T_SPIKE) { X.drawImage(GT.dfloor[hash2(tx, ty, 1) > .7 ? 0 : 1], sx, sy); if (m.dk || m.plate) dunTile(m, tx, ty, sx, sy, tile, t); }
     else if (tile === T_WALL) { X.drawImage(GT.dwall, sx, sy); if (m.tint) { X.fillStyle = m.tint; X.fillRect(sx, sy, 16, 16); } }
   }
-  if (over) drawMapUnder(ox, oy, t);
+  if (over) { drawMapUnder(ox, oy, t); if (m.plate) drawPlates(m, ox, oy); }
   drawZones(m, ox, oy);
   // entities, y-sorted
   const list = [p];
@@ -2123,6 +2128,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
     L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 40 : 0) + (m.light || 0) + tk('light'));
+    petLights(L); if (m.sun && m.sun.lit) L(m.sun.x, m.sun.y - 10, st('sunlit') ? 200 : 40 + st('shards') * 14);
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
@@ -2139,7 +2145,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'pillar' && tg.kind === 'lever' ? 'RESET ROOM' : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'pillar' ? ({ lever: 'RESET', statue: 'LOOK', shard: 'TAKE', sun: 'THE BURIED SUN', menhir: '' })[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -2196,7 +2202,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  const ms = (G.p.mast || {})[stat]; if (ms) v += ms * (stat === 'speed' ? 1 : 3);
+  v += rankBonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -2272,7 +2278,8 @@ function m2BagHTML() {
   const p = G.p, T = p.trinkets || [], eq = T.filter(t => t.e).length; let h = `<hr><b>Trinkets</b> <small>${eq}/3 worn. They drop from dungeon chests.</small>`;
   if (!T.length) h += '<br><span class="dim">None yet.</span>';
   T.forEach((t, i) => { h += `<div class="row" style="padding:3px 4px">${img('tr' + t.r)}<div class="g"><b style="color:${RCOL[t.r]}">${t.n}</b> <small>${RARITY[t.r]}</small><br><small>${modText(t)}</small></div><button data-act="teq:${i}" class="${t.e ? 'on' : ''}" ${!t.e && eq >= 3 ? 'disabled' : ''}>${t.e ? 'Worn' : 'Wear'}</button><button data-act="tsalv:${i}" data-tip="Salvage for ${tSalv(t)} Glow">${img('glow', 's')}${tSalv(t)}</button></div>`; });
-  h += '<hr><b>Companions</b> <small>Everyone you have found walks with you.</small><br>';
+  h += petsHTML() + (count('torch') ? `<hr><button data-act="torch">${img('torch', 's')} Plant a torch (G)</button> <small>${count('torch')} held</small>` : '');
+  return h;
   for (const id in PETS) { const d = PETS[id], have = (p.pets || {})[id]; h += have ? `<span class="cost" data-tip="${d.how}"><b>${d.n}</b>: ${d.d}</span><br>` : `<button disabled data-tip="${d.need}" style="margin:4px 6px 0 0">??? <small>${d.need}</small></button>`; }
   return h;
 }
@@ -2365,6 +2372,7 @@ function bossAI(e, dt, m, dx, dy, ds, d) {
   const s = d.spd * (1 + ph * .3); return [dx / ds * s, dy / ds * s];
 }
 function dkBossDown(m, e) {
+  if (m.under) return underBossDown(m, e);
   $('boss').style.display = 'none'; banner(MOBS[e.k].n.toUpperCase() + ' FALLS', m.dk === 'well' ? 'Depth ' + m.depth : 'Claim your reward'); sfx('level'); G.shake = .6; m.zones = [];
   for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e && m.dk !== 'arena')) kill(m, o);
   if (m.dk === 'arena') { dropItem(m, 'glow', 120 * m.tier, e.x, e.y); giveTrinket(m.tier); return; }
@@ -2514,8 +2522,288 @@ function drawPets(ox, oy, t) {
     else { let s = big(SPR.pet[k]); if (G.p.face < 0) s = flip(s); if (k === 'tuft') X.drawImage(SPR.shadow[1], x - 6, y - 2); X.drawImage(s, x - 8, y - s.height + 1); }
   }
 }
-function tickHard(dt) { const m = G.map; tickZones(m, dt); if (G.dun && m === G.dun) tickTraps(m, dt); tickShrines(dt); tickTrial(dt); }
+function tickHard(dt) { const m = G.map; tickZones(m, dt); if (G.dun && m === G.dun) tickTraps(m, dt); tickShrines(dt); tickTrial(dt); tickEnv(dt); }
 FEATS.push(['boss5', 'Giant Killer', 'Bring down 5 dungeon bosses', () => [st('bossK'), 5], 500, 1], ['wup', 'Well Armed', 'Raise any weapon to +4', () => [G ? wmax() : 0, 4], 600, 1], ['relay', 'Fleet Flame', 'Complete a relay shrine', () => [st('relays'), 1], 250]);
+
+// ---- 53-tree.js
+// Skill tree 2.0 (branches with free skills, either/or forks and a ranked skill) and companions with a job.
+const SKD = {}; for (const b of SKILLS) for (const s of b.s) SKD[s[0]] = [s[1], s[2].replace('PERK: ', '')];
+const SKT = [
+  { n: 'Forage', c: '#8fd06a', free: ['keen', 'regrow', 'magnet'], pairs: [['chain', 'prospect'], ['moon', 'bounty']], rank: ['pick', 'Grit', '+6% gathering power', 6] },
+  { n: 'Craft', c: '#e58b3a', free: ['quick', 'wisp', 'delve'], pairs: [['thrift', 'overclock'], ['twin', 'storm']], rank: ['blaze', 'Stoker', '+8% Blaze gain', 8] },
+  { n: 'Fight', c: '#e0584e', free: ['stout', 'sharp', 'wind'], pairs: [['flare', 'dashstrike'], ['phoenix', 'thorns']], rank: ['dmg', 'Might', '+6% damage', 6] },
+  { n: 'Fortune', c: '#f2c14e', free: ['haggle', 'swift', 'scholar'], pairs: [['lucky', 'jackpot'], ['kindler', 'emberheart']], rank: ['glow', 'Fortune', '+6% Glow', 6] }
+];
+const FORK_AT = [2, 5], RANK_MAX = 10;
+const branchPts = b => b.free.concat(b.pairs[0], b.pairs[1]).filter(id => G.p.skills[id]).length + ((G.p.rk || {})[b.rank[0]] || 0);
+function rankBonus(stat) { const b = SKT.find(b => b.rank[0] === stat); return b ? ((G.p.rk || {})[stat] || 0) * b.rank[3] : 0; }
+function learn(id) {
+  const p = G.p; if (p.sp <= 0 || p.skills[id]) { sfx('nope'); return; }
+  const b = SKT.find(b => b.free.includes(id) || b.pairs.some(q => q.includes(id))); if (!b) return;
+  const pi = b.pairs.findIndex(q => q.includes(id));
+  if (pi >= 0 && (branchPts(b) < FORK_AT[pi] || p.skills[b.pairs[pi].find(x => x !== id)])) { sfx('nope'); return; }
+  p.sp--; p.skills[id] = 1; bump('spent'); if (id === 'stout') p.hp += 2; sfx('level'); UI.dirty = true;
+}
+function rankUp(stat) { const p = G.p; p.rk = p.rk || {}; if (p.sp <= 0 || (p.rk[stat] || 0) >= RANK_MAX) { sfx('nope'); return; } p.sp--; p.rk[stat] = (p.rk[stat] || 0) + 1; bump('spent'); sfx('level'); }
+function respec() { const p = G.p; let n = Object.keys(p.skills).length; for (const k in p.rk || {}) n += p.rk[k]; p.sp += n; p.skills = {}; p.rk = {}; p.hp = Math.min(p.hp, maxHP()); sfx('tick'); banner('SKILLS RESET', n + ' points returned'); }
+function skillsHTML() {
+  const p = G.p, btn = (id, ok, note) => { const own = p.skills[id], d = SKD[id]; return `<button class="skn ${own ? 'own' : ok ? '' : 'lock'}" data-act="learn:${id}" ${own || (ok && p.sp > 0) ? '' : 'disabled'}>${d[0]}<small>${d[1]}${note || ''}</small></button>`; };
+  let h = '<div class="sk">';
+  for (const b of SKT) {
+    const pts = branchPts(b), r = (p.rk || {})[b.rank[0]] || 0; h += `<div><h3 style="color:${b.c}">${b.n} <small>${pts}</small></h3>` + b.free.map(id => btn(id, true)).join('');
+    b.pairs.forEach((q, i) => { const open = pts >= FORK_AT[i], took = q.find(id => p.skills[id]); h += `<div style="text-align:center;color:var(--gold);font-size:15px;margin:2px 0 4px">&#9733; choose one${open ? '' : ' (needs ' + FORK_AT[i] + ' in ' + b.n + ')'}</div>` + q.map(id => btn(id, open && (!took || took === id))).join(''); });
+    h += `<button class="skn" data-act="rank:${b.rank[0]}" ${p.sp > 0 && r < RANK_MAX ? '' : 'disabled'}>${b.rank[1]} ${r}/${RANK_MAX}<small>${b.rank[2]} per rank</small></button></div>`;
+  }
+  return h + '</div><p class="dim">Free skills can be taken any time. Each fork is either/or. <button data-act="respec">Reset all skills</button></p>';
+}
+// ---------- companions: normal size, each with a standing job, a shared Call (R), and a bond that grows ----------
+const bondLv = k => Math.min(5, 1 + Math.floor(Math.sqrt(((G.p.bond || {})[k] || 0) / 12)));
+function bondXp(k, n = 1) { const p = G.p; p.bond = p.bond || {}; const a = bondLv(k); p.bond[k] = (p.bond[k] || 0) + n; if (bondLv(k) > a) { banner(PETS[k].n.toUpperCase() + ' BOND ' + bondLv(k), 'Stronger, and quicker to answer your Call'); sfx('level'); } }
+PETS.mote.d = 'Lights the dark around you and zaps what comes close. Call: a stunning flash.';
+PETS.tuft.d = 'Gathers drops from far off and digs things up. Call: fetches everything in sight and digs.';
+PETS.hoot.d = 'Works on whatever you are gathering near. Call: strikes every tree and rock around you.';
+function callPets() {
+  const p = G.p, m = G.map, S = G.petS || {}, have = Object.keys(S); if (!have.length) { toast('tome', 0, 'No companions yet. The Bag lists how to find them.'); return; }
+  if ((G.callT || 0) > G.time) { sfx('nope'); return; } G.callT = G.time + 20; sfx('glint'); G.shake = .15;
+  if (S.mote) { const lv = bondLv('mote'); for (const e of m.ents) if (e.t === 'mob' && !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < 90) { hitMob(m, e, wdmg() * (1.2 + lv * .3)); e.stun = 1 + lv * .3; } for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; G.fx.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 150, vy: Math.sin(a) * 110, life: .4, col: i % 2 ? '#ffe9a6' : '#ffffff', g: 0, sz: 2 }); } bondXp('mote', 3); }
+  if (S.tuft) { const lv = bondLv('tuft'); for (const e of m.ents) if (e.t === 'drop') { const q = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.age = 1; e.vx = (p.x - e.x) / q * 260; e.vy = (p.y - e.y) / q * 260; } const pl = m === G.over ? plotAt(Math.floor(p.x / TS), Math.floor(p.y / TS)) : null, nd = NODES[wpick(BIOME_NODES[pl ? pl.biome : 'meadow'])]; for (let i = 0; i < 1 + lv; i++) for (const [it, a, b, ch] of nd.drops) if (Math.random() <= ch) dropItem(m, it, rint(a, b), S.tuft.x, S.tuft.y - 4); burst(S.tuft.x, S.tuft.y, ['#8a5a3c', '#7fb860'], 14, 70); bondXp('tuft', 3); }
+  if (S.hoot) { const lv = bondLv('hoot'), tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS); for (let b = ty - 6; b <= ty + 6; b++) for (let a = tx - 6; a <= tx + 6; a++) { const o = a < 0 || b < 0 || a >= m.w || b >= m.h ? null : m.occ[b * m.w + a]; if (o && o.t === 'node' && !o.dead && (NODES[o.k].tier || 0) <= p.gear.pick && Math.hypot(o.x - p.x, o.y - p.y) < 100) { o.hp -= GEAR.pick.val[p.gear.pick] * (1 + lv * .5); o.hitT = G.time; burst(o.x, o.y - 8, MATFX[MAT[o.k] || 's'][0], 5, 50); if (o.hp <= 0) breakNode(m, o); } } bondXp('hoot', 3); }
+}
+function tickPet(dt) {
+  const p = G.p, m = G.map, S = G.petS = G.petS || {}; let i = 0;
+  for (const k in PETS) {
+    if (!(p.pets || {})[k]) continue; const P = S[k] = S[k] || { x: p.x, y: p.y, cd: 1, t: 0 }, lv = bondLv(k); P.t += dt; P.cd -= dt; i++;
+    const gx = p.x - p.face * (8 + i * 8), gy = p.y - (k === 'tuft' ? 0 : 11 + i * 2), d = Math.hypot(gx - P.x, gy - P.y);
+    P.busy = (P.busy || 0) - dt; if (d > 240) { P.x = gx; P.y = gy; } else if (d > 2 && P.busy <= 0) { const s = Math.min(d, (44 + d * 3) * dt); P.x += (gx - P.x) / d * s; P.y += (gy - P.y) / d * s; }
+    if (k === 'mote' && P.cd <= 0) {
+      let best = null, bd = 80; for (const e of m.ents) if (e.t === 'mob' && !e.dead && MOBS[e.k].dmg) { const q = Math.hypot(e.x - P.x, e.y - P.y); if (q < bd) { bd = q; best = e; } }
+      if (best) { P.cd = 1.3 - lv * .12; for (let j = 0; j <= 8; j++) G.fx.push({ x: P.x + (best.x - P.x) * j / 8, y: P.y + (best.y - 5 - P.y) * j / 8, vx: 0, vy: 0, life: .2, col: j % 2 ? '#ffe9a6' : '#ffffff', g: 0, sz: 1 }); hitMob(m, best, wdmg() * (.4 + lv * .1)); sfx('zap'); bondXp('mote'); } else P.cd = .2;
+    } else if (k === 'tuft') {
+      const R = 80 + lv * 14; for (const e of m.ents) if (e.t === 'drop' && e.age > .35) { const q = Math.hypot(p.x - e.x, p.y - e.y); if (q < R && q > 7) { e.vx = (p.x - e.x) / q * 180; e.vy = (p.y - 4 - e.y) / q * 180; } }
+      if (P.cd <= 0) { P.cd = 34 - lv * 3; const it = pick(['berry', 'fiber', 'wheat', 'glow']), n = it === 'glow' ? rint(4, 10) * lv : rint(1, 2); dropItem(m, it, n, P.x, P.y - 4); burst(P.x, P.y - 2, ['#8a5a3c', '#7fb860'], 8, 50); bondXp('tuft'); }
+    } else if (k === 'hoot' && P.cd <= 0) {
+      P.cd = .9 - lv * .08; if (p.swing < -1.2) continue; let best = null, bd = 60; const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
+      for (let b = ty - 4; b <= ty + 4; b++) for (let a = tx - 4; a <= tx + 4; a++) { const o = a < 0 || b < 0 || a >= m.w || b >= m.h ? null : m.occ[b * m.w + a]; if (o && o.t === 'node' && !o.dead && (NODES[o.k].tier || 0) <= p.gear.pick) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < bd) { bd = q; best = o; } } }
+      if (best) { best.hp -= GEAR.pick.val[p.gear.pick] * (.5 + lv * .15); best.hitT = G.time; burst(best.x, best.y - 8, MATFX[MAT[best.k] || 's'][0], 3, 40); P.x = best.x + 6; P.y = best.y - 12; P.busy = .35; if (best.hp <= 0) { breakNode(m, best); bondXp('hoot'); } }
+    }
+  }
+}
+function drawPets(ox, oy, t) {
+  for (const k in G.petS || {}) {
+    const P = G.petS[k], x = Math.round(P.x - ox), y = Math.round(P.y - oy + Math.sin(t * 5 + k.length) * (k === 'tuft' ? .5 : 1.5));
+    if (k === 'mote') { X.fillStyle = '#e58b3a'; X.fillRect(x - 2, y - 1, 5, 3); X.fillRect(x - 1, y - 2, 3, 5); X.fillStyle = '#ffe9a6'; X.fillRect(x - 1, y - 1, 3, 3); X.fillStyle = '#ffffff'; X.fillRect(x, y, 1, 1); if (Math.random() < .3) G.fx.push({ x: P.x, y: P.y, vx: rnd(-4, 4), vy: 6, life: .4, col: '#f2c14e', g: 0, sz: 1 }); }
+    else { let s = SPR.pet[k]; if (G.p.face < 0) s = flip(s); if (k === 'tuft') X.drawImage(SPR.shadow[0], x - 4, y - 2); X.drawImage(s, x - 4, y - s.height + 1); }
+  }
+}
+function petLights(L) { const P = (G.petS || {}).mote; if (P) L(P.x, P.y, 48 + bondLv('mote') * 8); }
+function petsHTML() { const p = G.p; let h = '<hr><b>Companions</b> <small>They all walk with you. Press R (or the Call button) for their special, every 20s.</small><br>'; for (const id in PETS) { const d = PETS[id]; h += (p.pets || {})[id] ? `<div class="row" style="padding:3px 4px"><div class="g"><b>${d.n}</b> <small>bond ${bondLv(id)}/5</small><br><small>${d.d}</small></div></div>` : `<div class="row" style="padding:3px 4px"><div class="g"><b class="dim">???</b><br><small>${d.need}</small></div></div>`; } return h; }
+
+// ---- 54-dungeon2.js
+// Structured dungeons (keys, locked rooms, ambushes, trap and block rooms, a mini-boss, then the boss)
+// and environmental shrines (push stones, follow the statues' gaze, the relay run).
+function inputDir() { const K = INP.k, jx = INP.jx || 0, jy = INP.jy || 0, jd = Math.abs(jx) > Math.abs(jy) * 1.6 ? [Math.sign(jx), 0] : Math.abs(jy) > Math.abs(jx) * 1.6 ? [0, Math.sign(jy)] : [0, 0]; return [(K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0) || jd[0], (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0) || jd[1]]; }
+function pushTick(m, dt) { // walk into a stone to push it; stones stay inside their own zone
+  if (!m.zone) return; const p = G.p, [ix, iy] = inputDir(); let pushing = false;
+  if ((ix !== 0) !== (iy !== 0)) {
+    const bx = Math.floor((p.x + ix * 10) / TS), by = Math.floor((p.y - 1 + iy * 10) / TS), o = m.occ[by * m.w + bx];
+    if (o && o.t === 'block' && o.zone) {
+      pushing = true; m.push = (m.push || 0) + dt;
+      if (m.push > .2) {
+        m.push = 0; const nx = bx + ix, ny = by + iy, ni = ny * m.w + nx, tl = m.tiles[ni];
+        if ((tl === T_FLOOR || tl === T_LAND || tl === T_GRASS) && !m.occ[ni] && m.zone[ni] === o.zone) { m.occ[by * m.w + bx] = null; m.occ[ni] = o; o.tx = nx; o.ty = ny; o.x = nx * TS + 8; o.y = ny * TS + 14; o.hitT = G.time; sfx('chop'); burst(o.x, o.y, ['#9aa0a8', '#6b6f7a'], 5, 30); if (m.plate[ni]) note(5); }
+        else sfx('nope');
+      }
+    }
+  }
+  if (!pushing) m.push = 0;
+}
+const platesDone = (m, z) => { let any = false; for (let i = 0; i < m.plate.length; i++) if (m.plate[i] === z) { any = true; const o = m.occ[i]; if (!o || o.t !== 'block') return false; } return any; };
+// ---------- the room-graph generator ----------
+function genGraph(m, tier, bossK, o) {
+  const GW = 5, GH = 4, CW = 13, CH = 11, L = 5 + tier, used = new Set(), R = [], key = (x, y) => y * GW + x;
+  m.plate = new Uint8Array(m.w * m.h); m.zone = new Uint8Array(m.w * m.h); m.keys = 0; m.need = tier > 1 ? 2 : 1; m.rooms = R;
+  let path;
+  for (let t = 0; t < 300; t++) { path = [[rint(0, GW - 1), rint(0, GH - 1)]]; while (path.length < L) { const [x, y] = path[path.length - 1], n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [x + d[0], y + d[1]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < GW && c[1] < GH && !path.some(q => q[0] === c[0] && q[1] === c[1])); if (!n.length) break; path.push(pick(n)); } if (path.length >= L) break; }
+  const room = (x, y, role, w, h) => { w = w || rint(7, 11); h = h || rint(5, 9); const r = { i: R.length, cx: x, cy: y, role, w, h, x: 1 + x * CW + ((CW - 1 - w) >> 1), y: 1 + y * CH + ((CH - 1 - h) >> 1), mx: 1 + x * CW + 6, my: 1 + y * CH + 5, doors: [], st: 0 }; dcarve(m, r.x, r.y, w, h); R.push(r); used.add(key(x, y)); return r; };
+  const link = (a, b) => { const D = { a, b, gates: [] }; if (a.cy === b.cy) { const x0 = Math.min(a.mx, b.mx); dcarve(m, x0, a.my, Math.abs(a.mx - b.mx) + 1, 2); const dx = 1 + Math.max(a.cx, b.cx) * CW - 1; D.t = [[dx, a.my], [dx, a.my + 1]]; } else { const y0 = Math.min(a.my, b.my); dcarve(m, a.mx, y0, 2, Math.abs(a.my - b.my) + 1); const dy = 1 + Math.max(a.cy, b.cy) * CH - 1; D.t = [[a.mx, dy], [a.mx + 1, dy]]; } a.doors.push(D); b.doors.push(D); return D; };
+  const mids = [['plain', 'fight', 'blocks'], ['fight', 'trap', 'blocks', 'fight'], ['fight', 'trap', 'blocks', 'fight', 'trap']][tier - 1], roles = ['start'].concat(mids, ['mini', 'boss']);
+  const main = path.map(([x, y], i) => roles[i] === 'boss' ? room(x, y, 'boss', 11, 9) : roles[i] === 'blocks' ? room(x, y, 'blocks', 9, 7) : roles[i] === 'trap' ? room(x, y, 'trap', 11, 9) : room(x, y, roles[i]));
+  const D = []; for (let i = 1; i < main.length; i++) D.push(link(main[i - 1], main[i]));
+  const side = ['key'].concat(tier > 1 ? ['key'] : [], ['treasure']);
+  for (const role of side) for (let t = 0; t < 60; t++) { const i = rint(0, L - 3), a = main[i], n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [a.cx + d[0], a.cy + d[1]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < GW && c[1] < GH && !used.has(key(c[0], c[1]))); if (n.length) { const c = pick(n); link(a, room(c[0], c[1], role)); break; } }
+  if (R.filter(r => r.role === 'key').length < m.need) m.need = R.filter(r => r.role === 'key').length;
+  const pool = m.pool = o.pool, ores = o.ores, mobs = (r, n, ex) => { for (let i = 0; i < n; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2); if (q) { const e = dmob(m, pick(pool), q[0], q[1], 1, ex); e.room = r.i; } } };
+  const chest = (r, src, x, y) => { x = x === undefined ? r.mx : x; y = y === undefined ? r.my : y; if (dfree(m, x, y)) put(m, { t: 'chest', tier, src, open: false }, x, y); };
+  const shut = (Dr, lock) => { for (const [x, y] of Dr.t) if (!m.occ[y * m.w + x]) Dr.gates.push(put(m, { t: 'gate', lock, door: Dr }, x, y)); };
+  m.shut = shut;
+  for (const r of R) {
+    for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y], [r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (r.role !== 'blocks' && r.role !== 'trap') torch(m, x, y);
+    if (r.role === 'start') { put(m, { t: 'portal', tier: 4, exit: true }, r.mx, r.y); m.spawn = { x: r.mx * TS + 8, y: (r.my + 1) * TS + 10 }; }
+    else if (r.role === 'plain') { mobs(r, 2 + tier); for (let i = 0; i < 3; i++) { const q = dpick(m, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, r.mx, r.my, 2); if (q) dnode(m, q[0], q[1], ores, .15); } }
+    else if (r.role === 'trap') {
+      for (const yy of [r.y + 1, r.y + r.h - 2]) m.ents.push({ t: 'saw', x: (r.x + 1) * TS + 8, y: yy * TS + 8, vx: (yy === r.y + 1 ? 1 : -1) * (55 + tier * 8), vy: 0 });
+      for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) if (x !== r.mx && x !== r.mx + 1 && dfree(m, x, r.y)) put(m, { t: 'turret', dx: 0, dy: 1, cd: (x % 2) * .8 }, x, r.y);
+      dcarve(m, r.x + 2, r.my - 1, 2, 2, T_SPIKE); dcarve(m, r.x + r.w - 4, r.my + 1, 2, 2, T_SPIKE); m.spk = 1.5; chest(r, 'room', r.x + r.w - 1, r.y + r.h - 1);
+    } else if (r.role === 'blocks') {
+      const z = r.i + 1; for (let j = r.y; j < r.y + r.h; j++) for (let i = r.x; i < r.x + r.w; i++) m.zone[j * m.w + i] = z;
+      for (const [bx, by, px, py] of [[2, 2, 3, 3], [7, 2, 7, 5], [2, 5, 4, 1]].slice(0, 1 + tier > 3 ? 3 : 1 + tier)) { put(m, { t: 'block', zone: z, hx: r.x + bx, hy: r.y + by }, r.x + bx, r.y + by); m.plate[(r.y + py) * m.w + r.x + px] = z; }
+      put(m, { t: 'pillar', kind: 'lever', zone: z }, r.x, r.y); const nx = D[r.i]; if (nx) { shut(nx, 'plate'); r.pd = nx; }
+    } else if (r.role === 'mini') { const q = dmob(m, pick(pool), r.mx, r.my, 1, {}); q.elite = true; q.hp *= 6; q.mhp = q.hp; q.room = r.i; chest(r, 'room', r.x, r.y + r.h - 1); }
+    else if (r.role === 'key') { chest(r, 'key'); mobs(r, 2 + tier); }
+    else if (r.role === 'treasure') { chest(r, 'room'); chest(r, 'room', r.mx + 2, r.my); for (let i = 0; i < 4; i++) { const q = dpick(m, r.x, r.y, r.x + r.w - 1, r.y + r.h - 1, r.mx, r.my, 2); if (q) dnode(m, q[0], q[1], ores, 1); } }
+    else if (r.role === 'boss') { if (o.dk) bossRoom(m, bossK, r.mx, r.my - 1, r.mx, r.my + 2); else { m.boss = spawnMob(m, bossK, r.mx * TS + 8, (r.my - 1) * TS + 8, { boss: true }); m.bossRoom = { mx: r.mx, my: r.my + 1 }; } shut(D[D.length - 1], 'key'); }
+  }
+  m.chk = 0; m.tick = graphTick;
+}
+function openDoor(m, Dr, lock) { let any = false; for (const g of Dr.gates) if (!g.dead && (!lock || g.lock === lock)) { kill(m, g); burst(g.x, g.y - 6, ['#c7d0d9', '#9be3e8'], 10, 60); any = true; } Dr.gates = Dr.gates.filter(g => !g.dead); if (any) sfx('level'); }
+function graphTick(m, dt) {
+  pushTick(m, dt); m.chk -= dt; if (m.chk > 0) return; m.chk = .15;
+  const p = G.p, tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
+  for (const r of m.rooms) {
+    if (r.role === 'fight') {
+      if (r.st === 0 && tx > r.x && tx < r.x + r.w - 1 && ty > r.y && ty < r.y + r.h - 1) { r.st = 1; for (const Dr of r.doors) m.shut(Dr, 'fight'); for (let i = 0; i < 3 + m.tier; i++) { const q = dpick(m, r.x + 1, r.y + 1, r.x + r.w - 2, r.y + r.h - 2, tx, ty, 2.5); if (q) { const e = dmob(m, pick(m.pool), q[0], q[1], 1, { wasHit: true }); e.room = r.i; burst(e.x, e.y - 4, ['#6f4a9c', '#3a2548'], 10, 50); } } float(p.x, p.y - 28, 'AMBUSH!', '#e0584e'); sfx('nope'); G.shake = .3; }
+      else if (r.st === 1 && !m.ents.some(e => e.t === 'mob' && !e.dead && e.room === r.i)) { r.st = 2; for (const Dr of r.doors) openDoor(m, Dr, 'fight'); dropItem(m, 'glow', 25 * m.tier, r.mx * TS + 8, r.my * TS + 8); const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]), r.mx * TS + 8, r.my * TS + 8); }
+    } else if (r.role === 'blocks' && r.st === 0 && platesDone(m, r.i + 1)) { r.st = 2; if (r.pd) openDoor(m, r.pd, 'plate'); gainXP(20); }
+  }
+}
+function unlockGate(e) { const m = G.map; if (e.lock !== 'key') return; if ((m.keys || 0) >= m.need) { m.keys -= m.need; openDoor(m, e.door); G.shake = .3; float(e.x, e.y - 22, 'UNLOCKED', '#f2c14e'); } else { sfx('nope'); float(e.x, e.y - 22, 'NEEDS ' + m.need + (m.need > 1 ? ' KEYS' : ' KEY') + ' (' + (m.keys || 0) + ')', '#e0584e'); } }
+const gateLabel = e => 'LOCKED ' + (G.map.keys || 0) + '/' + G.map.need + ' KEYS';
+function genDungeon(tier) { const D = DUNGEONS[tier], m = newMap(67, 46, 'dun'); m.tiles.fill(T_VOID); m.tier = tier; m.name = D.n; genGraph(m, tier, D.boss, { pool: D.mobs, ores: D.ores }); wallify(m); return m; }
+Object.assign(DKINDS.maze, { n: 'The Hollow Keep', d: 'Find the keys. Some rooms lock behind you', tint: 'rgba(111,74,156,.16)' });
+DSIZE.maze = [67, 46]; GEN.maze = function (m) { m.dark = .68; genGraph(m, m.tier, 'lurker', { pool: POOL[m.tier], ores: orePool(), dk: true }); };
+// ---------- environmental shrines ----------
+SPR.menhir = mk(['...kkkkk....', '..kWWsssk...', '.kWsssssSk..', '.kWssssSSk..', '.kssssssSk..', '.ksssSssSk..', '.kssssssSSk.', '.kssSsssSSk.', '.kssssssSSk.', 'kkSsssssSSkk', 'kkkkkkkkkkkk']);
+SPR.statue = mk(['...kkkkkk...', '..kWWWsssk..', '..kWssssSk..', '..kWssssSk..', '..kksssskk..', '.kWWssssSSk.', '.kWsssssSSk.', '.kWsssssSSk.', '.ksssssssSk.', '..kssssSSk..', '.kkSSSSSSkk.', 'kSSSSSSSSSSk', 'kkkkkkkkkkkk']);
+SPR.secret = (() => { const c = cv(14, 8), x = c.getContext('2d'); x.fillStyle = 'rgba(40,25,15,.09)'; x.fillRect(2, 2, 10, 5); x.fillRect(1, 3, 12, 3); x.fillStyle = 'rgba(40,25,15,.14)'; x.fillRect(4, 3, 2, 1); x.fillRect(8, 5, 2, 1); return c; })();
+NODES.secret = { n: 'Soft Earth', hp: 3, xp: 12, drops: [['glow', 15, 30, 1]] }; MAT.secret = 'd';
+function shrineChestPos(f) { return f.type === 'B' ? [6, 10] : f.type === 'H' ? [f.tx, f.ty] : [6, 6]; }
+function spawnEnv(plot, f, P) {
+  const m = G.over, ox = plot.px * PLOT, oy = plot.py * PLOT, z = plot.i + 1;
+  m.plate = m.plate || new Uint8Array(WORLD * WORLD); m.zone = m.zone || new Uint8Array(WORLD * WORLD);
+  if (f.type === 'B') { // stones onto plates, among standing stones; the lever puts them back
+    const L = TEMPLE[f.tier > 1 ? [1, 3, 4][plot.i % 3] : [0, 2][plot.i % 2]];
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 9; x++) { const ch = L[y][x], tx = ox + 2 + x, ty = oy + 3 + y, i = ty * WORLD + tx; if (m.tiles[i] !== T_LAND) m.tiles[i] = T_LAND; m.zone[i] = z; m.plate[i] = 0; if (ch === '#') P({ t: 'pillar', kind: 'menhir' }, 2 + x, 3 + y); else if (ch === 'B' && !plot.solved) { const b = P({ t: 'block', zone: z }, 2 + x, 3 + y); b.hx = tx; b.hy = ty; } else if (ch === 'P') { m.plate[i] = z; if (plot.solved) { const b = P({ t: 'block', zone: z }, 2 + x, 3 + y); b.hx = tx; b.hy = ty; } } }
+    P({ t: 'pillar', kind: 'lever', env: 1, zone: z }, 2, 2);
+  } else { // three statues stare at one spot; something is buried where their gazes meet
+    const r = mulberry(G.seed + plot.i * 31), tx = 4 + Math.floor(r() * 5), ty = 4 + Math.floor(r() * 5); f.tx = tx; f.ty = ty;
+    P({ t: 'pillar', kind: 'statue', dir: [1, 0] }, 2, ty); P({ t: 'pillar', kind: 'statue', dir: [0, 1] }, tx, 2); P({ t: 'pillar', kind: 'statue', dir: [0, -1] }, tx, 10);
+    if (f.tier > 1) { const dx = tx > 6 ? 3 : 9, dy = ty > 6 ? 3 : 9; P({ t: 'pillar', kind: 'statue', dir: [-1, 0] }, 10, dy); P({ t: 'pillar', kind: 'statue', dir: [0, 1] }, dx, 2); }
+    if (!plot.solved) { const s = P({ t: 'node', k: 'secret', hp: 3, hit: 0 }, tx, ty); plot.n++; }
+  }
+}
+function resetRoom(e) {
+  const m = G.map, z = e.zone, mine = b => b.t === 'block' && !b.dead && (z ? b.zone === z : b.room === e.room);
+  if (z ? (e.env ? G.plots[e.plot].solved : m.rooms[z - 1].st === 2) : m.open[e.room]) return;
+  for (const b of m.ents) if (mine(b)) m.occ[b.ty * m.w + b.tx] = null;
+  for (const b of m.ents) if (mine(b)) { b.tx = b.hx; b.ty = b.hy; b.x = b.hx * TS + 8; b.y = b.hy * TS + 14; m.occ[b.hy * m.w + b.hx] = b; b.hitT = G.time; }
+  sfx('tick'); float(e.x, e.y - 18, 'RESET', '#cfc6b8');
+}
+function statueHint(e) { if (!st('hintH')) bump('hintH'); toast('tome', 0, 'The statue stares fixedly ahead. So do the others. Something lies where their gazes meet.'); note(2); }
+function drawPlates(m, ox, oy) {
+  for (const pl of G.plots) { const f = pl.feat; if (!f || !pl.owned || f.type !== 'B' || pl.rev !== undefined) continue; for (let y = 3; y < 10; y++) for (let x = 2; x < 11; x++) { const tx = pl.px * PLOT + x, ty = pl.py * PLOT + y, i = ty * WORLD + tx; if (!m.plate[i]) continue; const sx = tx * TS - ox, sy = ty * TS - oy, on = m.occ[i] && m.occ[i].t === 'block'; X.fillStyle = '#1a1423'; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#f2c14e'; X.fillRect(sx + 3, sy + 3, 10, 10); X.fillStyle = on ? '#4fb3bf' : '#e58b3a'; X.fillRect(sx + 5, sy + 5, 6, 6); } }
+}
+function tickEnv(dt) {
+  const m = G.over; if (G.map !== m || !m.zone) return; pushTick(m, dt);
+  G.envT = (G.envT || 0) - dt; if (G.envT > 0) return; G.envT = .25;
+  for (const pl of G.plots) { const f = pl.feat; if (f && pl.owned && !pl.solved && f.type === 'B' && platesDone(m, pl.i + 1)) { if (!st('hintB2')) bump('hintB2'); solve(pl); } }
+}
+
+// ---- 55-under.js
+// Milestone 3: the Underglow. A cave layer under your own land, reached by Mineshafts. Torches, deep ores,
+// a sun shard under every wonder, and the Buried Sun under the Hearth.
+Object.assign(ITEMS, { luminite: { n: 'Luminite', p: 30 }, amber: { n: 'Deep Amber', p: 22 }, torch: { n: 'Torch', p: 3 } });
+Object.assign(ITEM_DESC, { luminite: 'Ore that holds light. Only found in the Underglow.', amber: 'Old sap from roots that reach all the way down.', torch: 'Press G in the Underglow to plant it. It stays lit for good.' });
+NODES.luminite = { n: 'Luminite Vein', hp: 26, tier: 3, xp: 16, drops: [['luminite', 1, 2, 1]], light: 30 };
+NODES.amber = { n: 'Amber Root', hp: 16, tier: 2, xp: 10, drops: [['amber', 1, 2, 1], ['wood', 1, 2, .5]], light: 22 };
+MAT.luminite = 'c'; MAT.amber = 'w';
+SPR.luminite = mk(ROCK, { W: 'c', q: 'w', Q: 'c' }); SPR.amber = mk(ROCK, { W: 'f', s: 'n', S: 'N', q: 'f', Q: 'y' });
+ICON.luminite = mk(CH, { W: 'w', s: 'c', S: 'C', q: 'w' }); ICON.amber = mk(CH, { W: 'f', s: 'y', S: 'o', q: 'f' }); ICON.torch = mk('...ff.../..fyyf../..fyof../...nn.../...nn.../...nN.../...nN...');
+RECIPES.torch = { in: { wood: 2, coal: 1 }, out: ['torch', 2], t: 3 }; BUILD.workbench.recipes.push('torch');
+BUILD.shaft = { n: 'Mineshaft', d: 'A way down into the Underglow beneath your land. Walk up and use it to descend.', cost: { plank: 10, rope: 6, ironbar: 4 }, kind: 'shaft', light: 24 };
+SPR.shaft = mk(['..kkkkkkkkkkkk..', '.knnnnnnnnnnnnk.', '.knkkkkkkkkkknk.', '.knkKKKKKKKKknk.', '.knkKkkkkkkKknk.', '.knkKkKKKKkKknk.', '.knkKkKkkKkKknk.', '.knkKkKKKKkKknk.', '.knkKkkkkkkKknk.', '.kNkKKKKKKKKkNk.', 'kSSkkkkkkkkkkSSk', 'kkkkkkkkkkkkkkkk']);
+DKINDS.under = { n: 'The Underglow', d: 'The dark beneath your own land', tint: 'rgba(50,110,130,.10)' };
+GEAR.pick.n.push('Dawn Pick'); GEAR.pick.val.push(12); GEAR.pick.cost.push({ luminite: 6, amber: 4, glowstone: 2 });
+GEAR.blade.n.push('Dawn Blade'); GEAR.blade.val.push(18); GEAR.blade.cost.push({ luminite: 6, amber: 4, glowstone: 2 });
+GEAR.lantern.n.push('Luminite Lantern'); GEAR.lantern.val.push(132); GEAR.lantern.cost.push({ luminite: 4, amber: 2, glass: 4 });
+TIER_NAME.push('Dawn');
+MOBS.firstdark = { n: 'The First Dark', hp: 900, dmg: 3, spd: 22, ai: 'boss', xp: 600, sh: 3, col: '#b58ad6', minion: 'husk', drops: [['glow', 400, 600, 1], ['luminite', 4, 6, 1]] };
+SPR.firstdark = mk(BOSS, { P: 'k', V: 'K', y: 'w' }); BOSSES.firstdark = ['blink', 'spiral', 'slam', 'charge', 'summon', 'volley'];
+STORY.under = ['Under the grass, the old dark. And something warm, a long way in.'];
+STORY.shard = ['A piece of something that used to be whole.', 'It is warm the way a hand is warm.', 'Three. They lean toward the middle of the land, like filings.', 'Four. You can feel where the last one is.', 'Five. Take them home. Take them under home.'];
+STORY.sun = ['It was never the lamps that went out.', 'The sun got tired, and lay down under the house, and somebody lit a candle to keep its place.', 'You kept its place.', 'Good morning.'];
+SPR.shard = [0, 1].map(on => { const c = cv(12, 16), x = c.getContext('2d'); x.fillStyle = '#1a1423'; x.fillRect(4, 0, 4, 1); x.fillRect(2, 1, 8, 11); x.fillRect(4, 12, 4, 1); x.fillRect(1, 12, 10, 4); x.fillStyle = on ? '#f2c14e' : '#6b6f7a'; x.fillRect(4, 1, 4, 11); x.fillRect(3, 3, 6, 7); x.fillStyle = on ? '#ffe9a6' : '#9aa0a8'; x.fillRect(4, 2, 2, 7); x.fillStyle = on ? '#e58b3a' : '#3b2f4a'; x.fillRect(7, 5, 2, 5); x.fillStyle = '#6b6f7a'; x.fillRect(2, 13, 8, 2); return c; });
+SPR.sun = [0, 1].map(on => { const c = cv(44, 26), x = c.getContext('2d'); for (let y = 0; y < 26; y++) for (let i = 0; i < 44; i++) { const d = Math.hypot(i - 21.5, (y - 25) * 1.05); if (d < 22) { x.fillStyle = d > 20.5 ? '#1a1423' : on ? (d < 9 ? '#ffffff' : d < 15 ? '#ffe9a6' : '#f2c14e') : (d < 9 ? '#6b6f7a' : d < 15 ? '#4a3d5c' : '#3b2f4a'); x.fillRect(i, y, 1, 1); } } x.fillStyle = on ? '#e58b3a' : '#2a2238'; for (const [a, b, w] of [[8, 20, 5], [30, 17, 6], [18, 9, 4], [24, 22, 7]]) x.fillRect(a, b, w, 1); return c; });
+const PSPR = { menhir: () => SPR.menhir, statue: e => SPR.statueD[e.dir[0] + ',' + e.dir[1]], shard: e => SPR.shard[st('sh_' + e.id) ? 0 : 1], sun: () => SPR.sun[st('sunlit') ? 1 : 0] };
+SPR.statueD = {}; for (const [d, eyes] of [['1,0', [[7, 2], [8, 2], [8, 3]]], ['-1,0', [[3, 2], [4, 2], [3, 3]]], ['0,1', [[4, 2], [7, 2], [4, 3], [7, 3]]], ['0,-1', []]]) { const c = cv(12, 13), x = c.getContext('2d'); x.drawImage(SPR.statue, 0, 0); x.fillStyle = '#9be3e8'; for (const [a, b] of eyes) x.fillRect(a, b, 1, 1); if (d === '0,-1') { x.fillStyle = '#6b6f7a'; x.fillRect(4, 2, 4, 2); } SPR.statueD[d] = c; }
+// ---------- generation ----------
+function genUnder() {
+  const m = newMap(WORLD, WORLD, 'dun'); m.tiles.fill(T_VOID); m.dk = 'under'; m.under = true; m.name = DKINDS.under.n; m.tint = DKINDS.under.tint; m.tier = dtier(); m.dark = st('sunlit') ? .3 : .88; m.zones = [];
+  const S = G.seed + 777, own = G.plots.filter(p => p.owned), W = WORLD;
+  for (const pl of own) {
+    const ox = pl.px * PLOT, oy = pl.py * PLOT, big = pl.ring === 0 || (pl.feat && pl.feat.k === 'wonder');
+    for (let ly = 1; ly <= 10; ly++) for (let lx = 1; lx <= 10; lx++) if (vnoise((ox + lx) / 3.1, (oy + ly) / 3.1, S) > .5) m.tiles[(oy + ly) * W + ox + lx] = T_FLOOR;
+    dcarve(m, ox + (big ? 2 : 4), oy + (big ? 2 : 4), big ? 9 : 4, big ? 8 : 4);
+    const R = G.plots[pl.i + 1], D = G.plots[pl.i + GRID]; if (pl.px < GRID - 1 && R.owned) dcarve(m, ox + 6, oy + 6, 13, 2); if (D && D.owned) dcarve(m, ox + 6, oy + 6, 2, 13);
+  }
+  for (const b of G.builds) if (b.k === 'shaft') { const cx = Math.floor(b.tx / PLOT) * PLOT + 6, cy = Math.floor(b.ty / PLOT) * PLOT + 6; dcarve(m, b.tx - 1, b.ty - 1, 3, 3); dcarve(m, Math.min(b.tx, cx), b.ty, Math.abs(b.tx - cx) + 1, 1); dcarve(m, cx, Math.min(b.ty, cy), 1, Math.abs(b.ty - cy) + 1); }
+  // drop every pocket that cannot be walked to from under the Hearth
+  const seen = new Uint8Array(W * W), q = [42 * W + 42]; seen[q[0]] = 1; m.tiles[q[0]] = T_FLOOR;
+  for (let h = 0; h < q.length; h++) { const c = q[h]; for (const d of [1, -1, W, -W]) { const n = c + d; if (n >= 0 && n < W * W && !seen[n] && m.tiles[n] === T_FLOOR) { seen[n] = 1; q.push(n); } } }
+  for (let i = 0; i < W * W; i++) if (m.tiles[i] === T_FLOOR && !seen[i]) m.tiles[i] = T_VOID;
+  wallify(m);
+  // the Buried Sun, and a shard under every wonder
+  const sun = put(m, { t: 'pillar', kind: 'sun', lit: st('shards') > 0 }, 42, 40); for (const dx of [-1, 1]) m.occ[40 * W + 42 + dx] = sun; m.sun = sun;
+  for (const b of G.builds) if (b.k === 'shaft' && !m.occ[b.ty * W + b.tx]) put(m, { t: 'portal', tier: 4, exit: true, ret: { x: b.tx * TS + 8, y: (b.ty + 1) * TS + 8 } }, b.tx, b.ty);
+  for (const pl of own) if (pl.feat && pl.feat.k === 'wonder') { const x = pl.px * PLOT + 6, y = pl.py * PLOT + 5, id = pl.feat.id; if (m.occ[y * W + x]) continue; put(m, { t: 'pillar', kind: 'shard', id, lit: !st('sh_' + id) }, x, y); if (!st('sh_' + id)) { const g = dmob(m, pick(POOL[3]), x, y + 3, 1.5, { keeper: id }); g.elite = true; g.hp *= 6; g.mhp = g.hp; } }
+  for (const i of G.stats.utorch || []) torch(m, i % W, (i / W) | 0);
+  // ores and monsters: seeded per plot and per day, so a plot refills overnight and not on every visit
+  if (!G.umined || G.umined.day !== G.day) G.umined = { day: G.day, s: {} };
+  m.seeded = [];
+  for (const pl of own) {
+    const r = mulberry(G.seed + pl.i * 131 + G.day * 17), ox = pl.px * PLOT, oy = pl.py * PLOT, deep = pl.ring;
+    const tbl = [['amber', 3], ['glowshroom', 3], ['coalrock', 2], ['ironrock', 2], ['goldrock', 1 + deep], ['luminite', 1 + deep], ['crystal', 1], ['obsidian', deep]];
+    for (let n = 0, t = 0; n < 6 && t < 60; t++) { const x = ox + 1 + Math.floor(r() * 10), y = oy + 1 + Math.floor(r() * 10), i = y * W + x; let w = r() * tbl.reduce((a, e) => a + e[1], 0), k = tbl[0][0]; for (const e of tbl) { w -= e[1]; if (w <= 0) { k = e[0]; break; } } if (!dfree(m, x, y) || Math.hypot(x - 42, y - 41) < 4) continue; n++; if (G.umined.s[i]) continue; m.seeded.push([i, put(m, { t: 'node', k, hp: NODES[k].hp, hit: 0 }, x, y)]); }
+    if (pl.ring === 0) continue; const pool = BIOME_MOBS[pl.biome].map(e => Array.isArray(e) ? e[0] : e).filter(k => MOBS[k] && MOBS[k].dmg); if (!pool.length) pool.push('gloomling');
+    for (let n = 0; n < 2 + (pl.ring > 1 ? 1 : 0); n++) { const q2 = dpick(m, ox + 1, oy + 1, ox + 10, oy + 10); if (q2) { const e = dmob(m, pick(pool), q2[0], q2[1], 1.4); if (Math.random() < .12) { e.elite = true; e.hp *= 6; e.mhp = e.hp; } } }
+  }
+  return m;
+}
+function enterUnder(b) {
+  const p = G.p; G.ret = { x: p.x, y: p.y }; const m = genUnder(); m.spawn = { x: b.tx * TS + 8, y: (b.ty + 1) * TS + 10 };
+  for (const e of m.ents) if (e.t === 'mob' && !e.keeper && Math.hypot(e.x - m.spawn.x, e.y - m.spawn.y) < 70) kill(m, e); m.ents = m.ents.filter(e => !e.dead);
+  setDun(m); banner('THE UNDERGLOW', st('sunlit') ? 'Warm now' : 'The dark beneath your own land'); sfx('kindle'); if (!st('under')) say(STORY.under); bump('under'); save();
+}
+function underLeft(m) { for (const [i, e] of m.seeded || []) if (e.dead) G.umined.s[i] = 1; }
+function placeTorch() {
+  const m = G.map, p = G.p, tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS), i = ty * m.w + tx;
+  if (!m.under) { toast('torch', 0, 'Torches only take in the Underglow.'); sfx('nope'); return; }
+  if (!count('torch')) { toast('torch', 0, 'No torches. A Workbench makes them from wood and coal.'); sfx('nope'); return; }
+  const spot = [[0, 0], [p.face, 0], [0, -1], [0, 1], [-p.face, 0]].map(d => [tx + d[0], ty + d[1]]).find(c => c[0] !== tx || c[1] !== ty ? dfree(m, c[0], c[1]) : false); if (!spot) { sfx('nope'); return; }
+  G.inv.torch--; torch(m, spot[0], spot[1]); (G.stats.utorch = G.stats.utorch || []).push(spot[1] * m.w + spot[0]); if (G.stats.utorch.length > 120) G.stats.utorch.shift(); bump('torches'); sfx('kindle'); burst(spot[0] * TS + 8, spot[1] * TS + 4, ['#f2c14e', '#e58b3a'], 8, 40); UI.dirty = true;
+}
+function takeShard(e) {
+  const m = G.map, id = e.id; if (st('sh_' + id)) return;
+  if (!st('w_' + id)) { float(e.x, e.y - 24, 'DULL. WAKE THE WONDER ABOVE', '#9aa0a8'); sfx('nope'); return; }
+  if (m.ents.some(o => o.t === 'mob' && !o.dead && o.keeper === id)) { float(e.x, e.y - 24, 'ITS KEEPER STILL STANDS', '#e0584e'); sfx('nope'); return; }
+  bump('sh_' + id); bump('shards'); e.lit = false; const n = st('shards'); banner('SUN SHARD ' + n + '/5', n >= 5 ? 'Carry them under the Hearth' : 'One lies under every wonder'); say(STORY.shard[Math.min(4, n - 1)]); gainXP(80); G.p.sp++; toast('tome', 1, 'Skill point'); sfx('level'); G.shake = .4; burst(e.x, e.y - 8, ['#f2c14e', '#ffe9a6', '#ffffff'], 30, 100); if (m.sun) m.sun.lit = true;
+}
+function strikeSun(e) {
+  const m = G.map, n = st('shards');
+  if (st('sunlit')) { float(e.x, e.y - 30, 'WARM', '#f2c14e'); return; }
+  if (n < 5) { float(e.x, e.y - 30, n + '/5 SUN SHARDS', '#f2c14e'); if (!st('hintSun')) { bump('hintSun'); say(['Something huge and round, mostly buried. Five pieces are missing from it.', 'The wonders above are standing on them.']); } sfx('nope'); return; }
+  if (m.boss && !m.boss.dead) return;
+  bossRoom(m, 'firstdark', 42, 44, 42, 43); m.boss.wasHit = true; G.shake = .8; sfx('nope'); sfx('blaze'); say(['The shards fit. The dark that buried it notices.']); burst(e.x, e.y - 10, ['#6f4a9c', '#1a1423'], 40, 120);
+}
+function underBossDown(m, e) {
+  $('boss').style.display = 'none'; m.zones = []; for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e)) kill(m, o);
+  bump('sunlit'); m.dark = .3; m.sun.lit = true; G.p.hp = maxHP(); G.shake = 1; sfx('level'); banner('THE SUN RISES', '+3 hearts. Nights are gentler. The Underglow is lit.'); say(STORY.sun); giveTrinket(3);
+  for (let i = 0; i < 80; i++) { const a = rnd(6.28), s = rnd(40, 220); G.fx.push({ x: m.sun.x, y: m.sun.y - 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(.6, 1.6), col: pick(['#ffffff', '#ffe9a6', '#f2c14e']), g: 0, sz: 2 }); }
+}
+QUESTS.splice(QUESTS.length - 1, 0,
+  { t: 'What lies under', d: 'Build a Mineshaft (B) and go down. Bring Torches (Workbench), press G to plant them.', c: () => [st('under'), 1], r: 300 },
+  { t: 'Pieces of morning', d: 'Under every awakened wonder lies a sun shard, and its keeper. Find all five.', c: () => [st('shards'), 5], r: 1500 },
+  { t: 'The Buried Sun', d: 'Carry the shards to the thing under the Hearth.', c: () => [st('sunlit'), 1], r: 4000 });
+FEATS.push(['under1', 'Spelunker', 'Descend into the Underglow', () => [st('under'), 1], 100], ['torch1', 'Lamplighter', 'Plant 20 torches underground', () => [st('torches'), 20], 200], ['shard5', 'Shardbearer', 'Find all five sun shards', () => [st('shards'), 5], 600], ['sunrise', 'Good Morning', 'Wake the Buried Sun', () => [st('sunlit'), 1], 2500], ['keep', 'Keymaster', 'Clear the Hollow Keep', () => [st('dk_maze'), 1], 300]);
 
 // ---- 60-ui.js
 // DOM interface: HUD, panels, toasts.
@@ -2553,10 +2841,7 @@ const UI = {
       const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join('');
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
-      h += '<div class="sk">' + SKILLS.map(b => `<div><h3 style="color:${b.c}">${b.n}</h3>` + b.s.map((s, i) => {
-        const own = p.skills[s[0]], avail = !own && (i === 0 || p.skills[b.s[i - 1][0]]);
-        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[2].startsWith('PERK') ? '<span style="color:var(--gold)">&#9733;</span> ' : ''}${s[1]}<small>${s[2].replace('PERK: ', '')}</small></button>`;
-      }).join('') + '</div>').join('') + '</div>' + masteryHTML() + '<p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
+      h += skillsHTML();
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
@@ -2635,7 +2920,7 @@ function act(a) {
     case 'mute': AU.setMute(!AU.mute); break;
     case 'place': UI.close(); G.placing = x; break;
     case 'sel': UI.sel = x; break;
-    case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
+    case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break; case 'rank': rankUp(x); break; case 'respec': respec(); break; case 'call': callPets(); break; case 'torch': placeTorch(); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
@@ -2761,7 +3046,7 @@ function hotkey(k) {
   if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
   else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if (k === 'f') eatBest(); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
-  else if (k === 't') act('auto'); else if (k === 'm') act('mute');
+  else if (k === 'r') act('call'); else if (k === 'g') act('torch'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
 }
 window.addEventListener('load', () => {
   C = $('game'); X = C.getContext('2d'); LC = cv(1, 1); LX = LC.getContext('2d');

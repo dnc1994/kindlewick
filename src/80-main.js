@@ -12,7 +12,7 @@ function hotkey(k) {
   if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
   else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if (k === 'f') eatBest(); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
-  else if (k === 't') act('auto'); else if (k === 'm') act('mute');
+  else if (k === 'r') act('call'); else if (k === 'g') act('torch'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
 }
 window.addEventListener('load', () => {
   C = $('game'); X = C.getContext('2d'); LC = cv(1, 1); LX = LC.getContext('2d');

@@ -35,8 +35,6 @@ export default async (page, shot) => {
   await log('relay', () => { const pl = G.plots.find(p => p.feat && p.feat.type === 'R' && p.feat.tier === 1), f = pl.feat; for (const e of f.ents.filter(e => e.kind === 'brazier').slice(0, 3)) strike(e); return { lit: f.ents.filter(e => e.lit).length, burn: f.burn }; });
   await step(12);
   await log('relay burns out', () => { const pl = G.plots.find(p => p.feat && p.feat.type === 'R' && p.feat.tier === 1), f = pl.feat; const lit = f.ents.filter(e => e.lit).length; for (const e of f.ents.filter(e => e.kind === 'brazier')) strike(e); return { litAfter12s: lit, solved: pl.solved, relays: G.stats.relays }; });
-  await ev(() => { const pl = G.plots.find(p => p.feat && p.feat.type === 'L' && p.feat.tier === 2); G.p.x = (pl.px * 12 + 6) * 16 + 8; G.p.y = (pl.py * 12 + 6) * 16; G.tod = .3; }); await page.waitForTimeout(500); await shot('c3-lights5');
-  await log('pips', () => { const pl = G.plots.find(p => p.feat && p.feat.type === 'P'), f = pl.feat; strike(f.ents.find(e => e.num === 1)); return { n: f.n, tl: f.tl }; });
   // wonder trial
   await ev(() => { const e = G.wond.forge; G.p.x = e.x; G.p.y = e.y + 24; G.p.inv = 9999; wake(e); }); await step(20); await page.waitForTimeout(300); await shot('c4-trial');
   await log('trial mid', () => ({ t: G.trial && Math.round(G.trial.t), mobs: G.over.ents.filter(e => e.trial && !e.dead).length, awake: st('w_forge') }));
