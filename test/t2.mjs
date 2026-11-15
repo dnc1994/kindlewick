@@ -43,7 +43,7 @@ export default async (page, shot) => {
     await ev((t) => enterDungeon(t), t); await page.waitForTimeout(500); await shot('40-dun' + t);
     await step(5);
     await ev(() => { const b = G.dun.boss; G.p.x = b.x - 30; G.p.y = b.y + 20; G.p.inv = 99; }); await step(4); await page.waitForTimeout(300); await shot('41-boss' + t);
-    await ev(() => { const b = G.dun.boss; hitMob(G.dun, b, 9999); const c = G.dun.ents.find(e => e.t === 'chest' && e.src === 'boss'); openChest(G.dun, c); });
+    await ev(() => { const b = G.dun.boss; b.shield = false; hitMob(G.dun, b, 9999); const c = G.dun.ents.find(e => e.t === 'chest' && e.src === 'boss'); openChest(G.dun, c); });
     await step(2); await ev(() => leaveDungeon());
   }
   await log('relics', () => ({ r: G.p.relics, d: [G.stats.d1, G.stats.d2, G.stats.d3], quest: G.quest, lvl: G.p.lvl }));

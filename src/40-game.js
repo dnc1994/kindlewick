@@ -78,6 +78,7 @@ function mobDie(map, e) {
 }
 function hitMob(map, e, dmg) {
   if (e.pat) { if (!warderHit(e)) return; dmg *= 50; }
+  if (e.shield) { if (G.time - (e.cl || 0) > .8) { e.cl = G.time; float(e.x, e.y - 34, 'SHIELDED. CUT THE VEINS', '#b58ad6'); sfx('nope'); } return; }
   const p = G.p, crit = Math.random() < .12 + tk('crit') / 100; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
   e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
   const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (!e.boss) { e.kx = (e.x - p.x) / d * 110; e.ky = (e.y - p.y) / d * 110; }
