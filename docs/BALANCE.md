@@ -1,0 +1,27 @@
+# Kindlewick: balance log
+
+Balance is a horizontal concern, not a roadmap feature (owner, 2026-11-15). This file collects observations and
+the knobs they point at. It is driven mostly by playtests: add an entry when someone plays, tune in batches.
+
+## How to use
+- One line per observation: who, which version, what happened, what it suggests.
+- Do not tune from a single report unless it is a blocker. Look for the same thing twice.
+- Every number changed since v0.9 was a first guess and has had no tuning pass.
+
+## Observations
+| Date | Who | Version | Observation | Points at |
+|---|---|---|---|---|
+| 2026-11-15 | owner | 1.0.0 | Finished through the Underglow with every plot unlocked in about 1h18 | Overall pacing is fast; see roadmap track 1 |
+| 2026-11-15 | owner | 1.0.0 | Never ate a meal in a full run | Heart recovery is too easy without food; food has no job |
+| 2026-11-15 | owner | pre-1.0 | Night with monsters attacking in lamplight was overwhelming | Fixed by making light safe; night numbers in the dark still untested by a player |
+| 2026-11-14 | owner | 0.8 | Dungeons, enemies and the economy were too easy; the wand trivialised fights | Led to the challenge pass (scaling, prices); those numbers were never re-checked |
+
+## Known guesses (no player data yet)
+- Monster health and damage scaling with land owned and weapon level.
+- Land prices, sell rate (60%), regrowth rate, chest and Glint payouts.
+- Night: cap of 10 monsters, one every 2.4 seconds, in the dark only. Gloom tide: every third night.
+- Reward stacking: museum, codex, realm boons, resident relics, skill ranks, wonder hearts, sunrise hearts.
+- Trader prices. Tier-5 gear costs. Museum and codex thresholds.
+- Cinder Vault fire speed (2.5 to 3.5 tiles a second). Clockwork Vault lane speeds. Hollow Keep: two Warders a room,
+  sight 2.4 to 5.8 tiles, ranged backstabs allowed. The First Dark: 900 health.
+- Deep: hard rock needs an Iron Pick; lodestone toughness. Temple: 3 to 6 slides per chamber.
