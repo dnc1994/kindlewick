@@ -358,9 +358,10 @@ function updateSpawns(dt) {
   G.nodeT -= dt;
   if (G.nodeT <= 0) { G.nodeT = 2; const ch = (has('regrow') ? .09 : .06) * (st('w_elder') ? 2 : 1); for (const pl of owned) if (pl.n < (pl.feat ? 6 : 13) && Math.random() < ch) spawnNode(pl); }
   if (G.map !== m) return;
+  nightTick(dt);
   G.mobT -= dt; if (G.mobT > 0) return; G.mobT = 4;
   let host = 0, tuft = 0; for (const e of m.ents) if (e.t === 'mob') { if (e.k === 'tuftle') tuft++; else if (!e.guard) host++; }
-  const night = darkness() > .4, pl = pick(owned), ox = pl.px * PLOT, oy = pl.py * PLOT;
+  const night = isNight(), pl = pick(owned), ox = pl.px * PLOT, oy = pl.py * PLOT;
   let k = pick(BIOME_MOBS[pl.biome]);
   if (night && Math.random() < (G.p.relics.dawn ? .3 : .6)) k = 'gloomling';
   let here = 0; for (const e of m.ents) if (e.t === 'mob' && plotAt(Math.floor(e.hx / TS), Math.floor(e.hy / TS)) === pl) here++;

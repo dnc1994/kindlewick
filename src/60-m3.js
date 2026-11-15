@@ -84,3 +84,16 @@ function envTick2() {
     if (f.type === 'K') { if (G.builds.some(b => BUILD[b.k].light && Math.abs(b.tx - (pl.px * PLOT + 6)) <= 2 && Math.abs(b.ty - (pl.py * PLOT + 6)) <= 2)) solve(pl); }
     else if (f.type === 'C') { const w = m.ents.find(e => e.wisp === pl.i && !e.dead); if (w && Math.hypot(w.x - cx, w.y - cy) > 5.5 * TS) { burst(w.x, w.y - 4, ['#9be3e8', '#ffffff'], 10, 50); w.x = cx; w.y = cy; burst(cx, cy - 4, ['#9be3e8', '#ffffff'], 10, 50); } } }
 }
+// ---------- night: the Gloom comes for whatever is not in the light ----------
+const isNight = () => G.tod > .64 && G.tod < .94;
+function nightSpawn(m, owned) {
+  const p = G.p, alive = m.ents.filter(e => e.t === 'mob' && e.night && !e.dead).length; if (alive >= Math.min(16, 4 + owned.length / 2 + G.day * .5)) return;
+  for (let i = 0; i < 8; i++) { const a = rnd(6.28), d = rnd(105, 175), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d * .8, tx = Math.floor(x / TS), ty = Math.floor(y / TS), pl = plotAt(tx, ty);
+    if (!pl || !pl.owned || solid(m, tx, ty) || nearLamp(tx, ty)) continue; const pool = BIOME_MOBS[pl.biome].filter(k => MOBS[k].dmg), k = Math.random() < (G.p.relics.dawn ? .4 : .65) || !pool.length ? 'gloomling' : pick(pool);
+    const q = spawnMob(m, k, x, y, { night: 1, wasHit: !nearLamp(Math.floor(p.x / TS), Math.floor(p.y / TS)) }); if (Math.random() < .06) { q.elite = true; q.hp *= 6; q.mhp = q.hp; } burst(x, y - 4, ['#6f4a9c', '#3a2548'], 10, 40); return; }
+}
+function nightTick(dt) {
+  const m = G.over; if (G.map !== m) return;
+  if (isNight()) { if (!G.nightOn) { G.nightOn = 1; toast('tome', 0, 'Night. The Gloom comes for whatever is not in the light.'); } G.nightT = (G.nightT || 0) - dt; if (G.nightT <= 0) { G.nightT = G.tide ? 3 : 1.7; nightSpawn(m, G.plots.filter(p => p.owned)); } }
+  else if (G.nightOn && G.tod < .6) { G.nightOn = 0; let n = 0; for (const e of m.ents) if (e.t === 'mob' && e.night && !e.dead) { burst(e.x, e.y - 5, ['#f2c14e', '#ffe9a6', '#6f4a9c'], 12, 60); kill(m, e); n++; } if (n) toast('tome', 0, 'Dawn. What is left of the night burns off.'); }
+}
