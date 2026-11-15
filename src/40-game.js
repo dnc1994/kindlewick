@@ -61,12 +61,12 @@ function hurt(n, fx, fy) {
 function mobDie(map, e) {
   const d = MOBS[e.k]; kill(map, e); if (e.onDie) e.onDie(e);
   const mult = (e.elite ? 4 : 1) * (blazing() ? 2 : 1);
-  for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
+  if (!e.nodrop) for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
   if (e.k === 'glint') { bump('glints'); dropItem(map, 'glow', 6 * st('plots'), e.x, e.y - 4); float(e.x, e.y - 20, 'CAUGHT!', '#f2c14e'); sfx('chest'); addBlaze(30); }
   if (e.elite) { bump('elites'); const l = pick(CHEST_LOOT[Math.min(3, 1 + (st('plots') > 10 ? 1 : 0) + (st('plots') > 24 ? 1 : 0))]); dropItem(map, l[0], rint(l[1], l[2]), e.x, e.y - 4); float(e.x, e.y - 26, 'GREATER ' + d.n + ' DOWN', '#f2c14e'); sfx('chest'); }
-  gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); bump('k_' + e.k); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
+  if (!e.nodrop) { gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); bump('k_' + e.k); } burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
   G.freeze = e.elite || e.boss ? .12 : .06; G.shake = Math.max(G.shake, e.elite ? .3 : .12); addBlaze(e.elite ? 25 : 6);
-  if (e.boss) bump('bossK');
+  if (e.boss && !e.nodrop) bump('bossK');
   if (e.boss && map.dk) dkBossDown(map, e);
   else if (e.boss) {
     const tier = map.tier, r = map.bossRoom; bump('d' + tier, st('d' + tier) ? 0 : 1); $('boss').style.display = 'none';
@@ -167,7 +167,7 @@ function doAction(e) {
   } else if (e.t === 'mob') attack(e);
   else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
-  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else UI.open('building', e); }
+  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else if (e.k === 'rush') UI.open('rush', e); else UI.open('building', e); }
   else if (e.t === 'gate') unlockGate(e);
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'npc') UI.open('npc', e);

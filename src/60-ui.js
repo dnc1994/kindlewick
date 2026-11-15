@@ -37,6 +37,7 @@ const UI = {
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
       h += skillsHTML();
+    } else if (k === 'rush') { title = 'Proving Ground'; h += rushHTML();
     } else if (k === 'trader') { title = 'Wandering trader'; h += traderHTML();
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
@@ -121,7 +122,7 @@ function act(a) {
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
-    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'rush': rushStart(x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;

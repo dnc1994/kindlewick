@@ -62,7 +62,7 @@ function bossAI(e, dt, m, dx, dy, ds, d) {
   const s = d.spd * (1 + ph * .3); return [dx / ds * s, dy / ds * s];
 }
 function dkBossDown(m, e) {
-  if (m.under) return underBossDown(m, e);
+  if (m.under) return underBossDown(m, e); if (m.rush) return rushBossDown(m, e);
   $('boss').style.display = 'none'; banner(MOBS[e.k].n.toUpperCase() + ' FALLS', m.dk === 'well' ? 'Depth ' + m.depth : 'Claim your reward'); sfx('level'); G.shake = .6; m.zones = [];
   for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e && m.dk !== 'arena')) kill(m, o);
   if (m.dk === 'arena') { dropItem(m, 'glow', 120 * m.tier, e.x, e.y); giveTrinket(m.tier); return; }

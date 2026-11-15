@@ -23,6 +23,8 @@ Balance is not a track: it cuts across everything and is logged in `docs/BALANCE
   after it surfaces), Keystone (launches itself across a polished hall; only hurt when stopped), Warden (a fixed
   core inside turning, reversing arms of blades), Lurker (cannot be hurt from the front; snuff the lamps to blind
   it), The First Dark (only real in lamplight, and it blows the lamps out).
+- The **Proving Ground** building (8 stone, 8 wood) opens any boss, or all eight in order, with nothing won or
+  lost. Use it to play and tune the fights.
 - Still to do: play them; tune; give each its own look and tells; decide whether the shared moves underneath
   (burst, volley, slam) should go entirely.
 

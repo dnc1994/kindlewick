@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (branch `next`, 1.1.0-dev)
+- Proving Ground: a cheap building (8 stone, 8 wood) that lets you fight any single boss or all eight in order. Bosses there give no drops, experience or feat credit, and falling costs nothing. Also the quick route to a boss during development.
 - Bosses: each of the eight now has its own rule for when it can be hurt (see `src/61-bosses.js` and the roadmap). Scripted checks only.
 
 ## 1.0.0 (2026-11-15): first version for outside playtesting

@@ -817,12 +817,12 @@ function hurt(n, fx, fy) {
 function mobDie(map, e) {
   const d = MOBS[e.k]; kill(map, e); if (e.onDie) e.onDie(e);
   const mult = (e.elite ? 4 : 1) * (blazing() ? 2 : 1);
-  for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
+  if (!e.nodrop) for (const [it, a, b, ch] of d.drops) if (Math.random() <= ch) dropItem(map, it, rint(a, b) * mult, e.x, e.y - 4);
   if (e.k === 'glint') { bump('glints'); dropItem(map, 'glow', 6 * st('plots'), e.x, e.y - 4); float(e.x, e.y - 20, 'CAUGHT!', '#f2c14e'); sfx('chest'); addBlaze(30); }
   if (e.elite) { bump('elites'); const l = pick(CHEST_LOOT[Math.min(3, 1 + (st('plots') > 10 ? 1 : 0) + (st('plots') > 24 ? 1 : 0))]); dropItem(map, l[0], rint(l[1], l[2]), e.x, e.y - 4); float(e.x, e.y - 26, 'GREATER ' + d.n + ' DOWN', '#f2c14e'); sfx('chest'); }
-  gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); bump('k_' + e.k); burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
+  if (!e.nodrop) { gainXP(d.xp * (e.elite ? 4 : 1)); if (d.dmg) bump('kills'); bump('k_' + e.k); } burst(e.x, e.y - 5, ['#6f4a9c', '#b58ad6', '#1a1423', '#f4ecd8'], e.elite ? 30 : 16, 80); sfx('break');
   G.freeze = e.elite || e.boss ? .12 : .06; G.shake = Math.max(G.shake, e.elite ? .3 : .12); addBlaze(e.elite ? 25 : 6);
-  if (e.boss) bump('bossK');
+  if (e.boss && !e.nodrop) bump('bossK');
   if (e.boss && map.dk) dkBossDown(map, e);
   else if (e.boss) {
     const tier = map.tier, r = map.bossRoom; bump('d' + tier, st('d' + tier) ? 0 : 1); $('boss').style.display = 'none';
@@ -923,7 +923,7 @@ function doAction(e) {
   } else if (e.t === 'mob') attack(e);
   else if (!fresh) return;
   else if (e.t === 'water') startFish(e);
-  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else UI.open('building', e); }
+  else if (e.t === 'build') { if (e.k === 'shaft') enterUnder(e); else if (e.k === 'rush') UI.open('rush', e); else UI.open('building', e); }
   else if (e.t === 'gate') unlockGate(e);
   else if (e.t === 'wonder') UI.open('wonder', e);
   else if (e.t === 'npc') UI.open('npc', e);
@@ -2080,7 +2080,7 @@ function render(dt) {
   drawMapTop(ox, oy, t);
   // overlays drawn above the dark
   for (const f of G.floats) ptext(X, f.txt, f.x - ox, f.y - oy, f.col);
-  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'pillar' ? PLABEL[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
+  if (tg && !tg.dead && LABEL[tg.t] && !G.placing && !(tg.t === 'chest' && tg.open)) ptext(X, tg.t === 'build' ? BUILD[tg.k].n : tg.t === 'wonder' ? WONDERS[tg.id].n : tg.t === 'npc' ? FOLK[tg.id].n : tg.t === 'portal' ? portalLabel(tg) : tg.t === 'gate' ? gateLabel(tg) : tg.t === 'build' && tg.k === 'shaft' ? 'DESCEND' : tg.t === 'build' && tg.k === 'rush' ? 'STEP IN' : tg.t === 'pillar' ? PLABEL[tg.kind] || LABEL.pillar : LABEL[tg.t], tg.x - ox, tg.y - oy - ((sprBase(tg) || { height: 6 }).height + 8), '#f2c14e');
   if (over) {
     const cost = plotCost();
     for (const pl of G.plots) {
@@ -2309,7 +2309,7 @@ function bossAI(e, dt, m, dx, dy, ds, d) {
   const s = d.spd * (1 + ph * .3); return [dx / ds * s, dy / ds * s];
 }
 function dkBossDown(m, e) {
-  if (m.under) return underBossDown(m, e);
+  if (m.under) return underBossDown(m, e); if (m.rush) return rushBossDown(m, e);
   $('boss').style.display = 'none'; banner(MOBS[e.k].n.toUpperCase() + ' FALLS', m.dk === 'well' ? 'Depth ' + m.depth : 'Claim your reward'); sfx('level'); G.shake = .6; m.zones = [];
   for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e && m.dk !== 'arena')) kill(m, o);
   if (m.dk === 'arena') { dropItem(m, 'glow', 120 * m.tier, e.x, e.y); giveTrinket(m.tier); return; }
@@ -3306,6 +3306,7 @@ const UI = {
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
       h += skillsHTML();
+    } else if (k === 'rush') { title = 'Proving Ground'; h += rushHTML();
     } else if (k === 'trader') { title = 'Wandering trader'; h += traderHTML();
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
@@ -3390,7 +3391,7 @@ function act(a) {
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
-    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'rush': rushStart(x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;
@@ -3508,6 +3509,42 @@ BOSSX.firstdark = (e, dt, m, c) => {
   if (!e.inLight && Math.random() < .4) G.fx.push({ x: e.x + rnd(-12, 12), y: e.y - rnd(20), vx: 0, vy: -10, life: .4, col: '#1a1423', g: 0, sz: 3 });
 };
 BOSSHIT.firstdark = (e, dmg) => { if (e.inLight) return dmg; bsay(e, 'ONLY REAL IN THE LIGHT. KEEP THE LAMPS LIT', '#f2c14e'); return false; };
+
+// ---- 62-rush.js
+// The Proving Ground: a building that lets you fight any boss, or all eight in order. Nothing is won or lost there.
+// It doubles as the quick way to reach a boss during development.
+const RUSH = ['boss1', 'boss2', 'boss3', 'lodemaw', 'keystone', 'warden', 'lurker', 'firstdark'];
+BUILD.rush = { n: 'Proving Ground', d: 'Step in to fight any boss, or all of them one after another. Nothing is won or lost here.', cost: { stone: 8, wood: 8 }, kind: 'rush', light: 24 };
+SPR.rush = tintSpr(SPR.shaft, '#e0584e', .45);
+DKINDS.rush = { n: 'The Proving Ground', d: 'Every boss, one by one', tint: 'rgba(224,88,78,.06)', cd: 0 }; DSIZE.rush = [35, 28];
+GEN.rush = m => { m.dark = .3; m.rush = true; dcarve(m, 3, 3, 29, 19); dcarve(m, 16, 22, 3, 4); put(m, { t: 'portal', tier: 4, exit: true }, 16, 25); m.spawn = { x: 17 * TS + 8, y: 23 * TS + 10 }; for (const [x, y] of [[3, 3], [31, 3], [3, 21], [31, 21]]) torch(m, x, y); m.rq = (G.rushQ || RUSH).slice(); m.rn = m.rq.length; m.rw = 1.5; m.tick = rushTick; };
+function rushHTML() { return '<p>Pick a fight. Bosses here drop nothing, and falling costs nothing.</p><p><button data-act="rush:all">All eight, in order</button></p>' + RUSH.map(k => `<div class="row"><img src="${urlOf(SPR[k])}" style="width:32px;image-rendering:pixelated"><div class="g"><b>${MOBS[k].n}</b></div><button data-act="rush:${k}">Fight</button></div>`).join(''); }
+function rushStart(x) { G.rushQ = x === 'all' ? RUSH.slice() : [x]; UI.close(); enterKind('rush'); }
+function rushClean(m) {
+  for (const e of m.ents.slice()) { if (e.dead) continue; if ((e.t === 'pillar' && (e.kind === 'root' || e.kind === 'lamp' || e.kind === 'sunlamp')) || (e.t === 'node' && e.k === 'vein')) kill(m, e); else if (e.t === 'saw' || e.t === 'proj' || (e.t === 'mob' && !e.boss) || e.t === 'drop') e.dead = true; }
+  m.ents = m.ents.filter(e => !e.dead); m.zones = []; m.burns = []; m.slick = null; m.stealth = 0; m.veins = null; G.p.sl = null; G.p.slRest = false;
+}
+function rushNext(m) {
+  rushClean(m); const k = m.rq.shift(), cx = 17, cy = 11, p = G.p, b = dmob(m, k, cx, cy - 2, 1, { boss: true, nodrop: true, wasHit: true }); b.mhp = b.hp; m.boss = b; m.bossChest = [cx, cy + 3]; p.hp = maxHP();
+  if (k === 'boss3') { b.shield = true; m.cut = 0; m.veins = [[-11, 0], [11, 0], [0, -6], [-8, 6]].map(([dx, dy]) => put(m, { t: 'node', k: 'vein', hp: NODES.vein.hp, hit: 0 }, cx + dx, cy + dy)); }
+  if (k === 'keystone') { b.ki = 1; m.slick = new Uint8Array(m.w * m.h); for (let y = 4; y <= 20; y++) for (let x = 4; x <= 30; x++) m.slick[y * m.w + x] = 1; }
+  if (k === 'lurker') { m.stealth = 1; m.alert = 0; }
+  banner(MOBS[k].n.toUpperCase(), 'Fight ' + (m.rn - m.rq.length) + ' of ' + m.rn); sfx('nope'); G.shake = .3;
+}
+function rushBossDown(m, e) {
+  $('boss').style.display = 'none'; m.zones = []; for (const o of m.ents) if (o.t === 'proj' || (o.t === 'mob' && !o.dead && o !== e)) o.dead = true; m.rw = 3; sfx('level'); G.shake = .5;
+  if (m.rq.length) banner(MOBS[e.k].n.toUpperCase() + ' FALLS', 'Next: ' + MOBS[m.rq[0]].n); else { banner('THE PROVING GROUND IS QUIET', m.rn > 1 ? 'All ' + m.rn + ' beaten' : 'Step out when you are ready'); if (m.rn === RUSH.length) bump('rushes'); m.done = 1; }
+}
+function burnTick(m, dt) { // the same fire as Root Hollow, for roots grown anywhere
+  const p = G.p, W = m.w; for (const e of m.ents) if (e.burn > 0 && !e.dead) { e.burn -= dt; if (Math.random() < .5) G.fx.push({ x: e.x + rnd(-6, 6), y: e.y - 8, vx: rnd(-8, 8), vy: -30, life: .4, col: pick(['#f2c14e', '#e58b3a', '#e0584e']), g: 0, sz: 2 }); if (e.burn > 0) continue;
+    kill(m, e); burst(e.x, e.y - 6, ['#e58b3a', '#3b2f4a', '#f2c14e'], 8, 60); for (const k of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const o = m.occ[e.ty * W + e.tx + k]; if (o && o.kind === 'root' && !o.burn) { o.burn = .16 + Math.random() * .14; o.lit = true; } } if (Math.hypot(p.x - e.x, p.y - 4 - (e.y - 6)) < 15) hurt(1, e.x, e.y); }
+}
+function rushTick(m, dt) {
+  const b = m.boss; for (const e of m.ents) if (e.orb) { e.oa += dt * e.os; e.x = e.ocx + Math.cos(e.oa) * e.orb; e.y = e.ocy + Math.sin(e.oa) * e.orb * .8; }
+  burnTick(m, dt); if (m.stealth) stealthTick(m, dt);
+  if (!b || b.dead) { if (m.done) return; m.rw -= dt; if (m.rw <= 0 && m.rq.length) rushNext(m); return; }
+  if (m.veins && b.k === 'boss3') { const left = m.veins.filter(v => !v.dead).length; if (4 - left > m.cut) { m.cut = 4 - left; G.shake = .4; sfx('level'); if (left) { banner('VEIN CUT ' + m.cut + '/4', 'The Heart shudders'); for (let i = 0; i < 2; i++) { const a = rnd(6.28), q = spawnMob(m, pick(POOL[3]), b.x + Math.cos(a) * 40, b.y + Math.sin(a) * 30, { wasHit: true, nodrop: true }); burst(q.x, q.y - 4, ['#6f4a9c', '#3a2548'], 10, 50); } } else { b.shield = false; banner('THE HEART IS BARE', 'Now it can be hurt'); } } }
+}
 
 // ---- 70-audio.js
 // Sound: every effect and the lofi loop are synthesised, no audio files.
