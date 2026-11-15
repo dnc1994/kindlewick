@@ -61,6 +61,10 @@ button kbd{color:var(--gold);font:inherit}button.on kbd{color:var(--ink)}
 #tip{position:fixed;display:none;padding:6px 8px;max-width:260px;pointer-events:none;z-index:9;font-size:18px}
 #banner{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:40px;color:var(--gold);text-shadow:3px 3px 0 var(--ink);pointer-events:none;opacity:0;transition:opacity .3s}
 #banner small{display:block;font-size:20px;color:var(--line)}
+#pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,10,24,.6);z-index:50;text-align:center}
+#pause b{display:block;font-size:56px;color:var(--gold);text-shadow:3px 3px 0 var(--ink)}
+#pause small{display:block;font-size:20px;color:var(--line);margin:4px 0 16px}
+#pause button{font-size:22px;padding:8px 22px}
 #cap{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);max-width:min(640px,86vw);text-align:center;font-style:italic;font-size:22px;color:var(--line);background:#1a1423c8;padding:4px 14px;pointer-events:none;opacity:0;transition:opacity .35s}
 #boss{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:320px;display:none;text-align:center;text-shadow:2px 2px 0 var(--ink)}
 #boss div{height:12px;border:2px solid var(--line);background:var(--ink)}#boss i{display:block;height:100%;background:var(--red)}
@@ -106,10 +110,12 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 <button id="torchb" data-act="torch" style="display:none" data-tip="Plant a torch. It stays lit for good."><kbd>G</kbd> Torch</button>
 <button id="callb" data-act="call" data-tip="Call your companions: each does its special. 20s to recover."><kbd>R</kbd> Call</button>
 <button id="autob" data-act="auto" data-tip="Auto-forage: Wick gathers and fights on its own. Any movement key takes back control."><kbd>T</kbd> Auto</button>
+<button id="pauseb" data-act="pause" data-tip="Pause"><kbd>P</kbd> Pause</button>
 <button id="muteb" data-act="mute" data-tip="Sound on/off"><kbd>M</kbd> Sound</button>
 </div>
 <div id="boss"><span id="bossn"></span><div><i id="bossf"></i></div></div>
 <div id="banner"></div>
+<div id="pause"><div><b>PAUSED</b><small>Esc or P to carry on</small><button data-act="resume">Resume</button></div></div>
 <div id="cap"></div>
 <div id="panel" class="box"><h2><span id="ptitle"></span><button data-act="close">X</button></h2><div id="pbody"></div></div>
 <div id="tip" class="box"></div>
@@ -3446,7 +3452,7 @@ function banner(a, b) { const e = $('banner'); e.innerHTML = a + (b ? `<small>${
 function act(a) {
   const [cmd, x, y] = a.split(':');
   switch (cmd) {
-    case 'open': UI.open(x); break; case 'close': UI.close(); break;
+    case 'open': UI.open(x); break; case 'pause': setPause(true); break; case 'resume': setPause(false); break; case 'close': UI.close(); break;
     case 'auto': G.auto = !G.auto; G.idleT = 9; G.autoTg = null; sfx('tick'); if (G.auto) toast('xp', 0, 'Auto-forage on. Wick will gather on its own.'); break;
     case 'mute': AU.setMute(!AU.mute); break;
     case 'place': UI.close(); G.placing = x; break;
@@ -3573,8 +3579,11 @@ function startGame(d) {
   save();
 }
 function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE; INP.mouseT = G.time; } }
+function setPause(on) { G.paused = on; $('pause').style.display = on ? 'flex' : 'none'; INP.k = {}; INP.down = false; if (on) $('tip').style.display = 'none'; sfx('tick'); }
 function hotkey(k) {
-  if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
+  if (G.paused) { if (k === 'escape' || k === 'p') setPause(false); return; }
+  if (k === 'p') { setPause(true); return; }
+  if (k === 'escape') { if (G.placing) G.placing = null; else if (UI.kind) UI.close(); else setPause(true); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
   else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if (k === 'f') eatBest(); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
   else if (k === 'r') act('call'); else if (k === 'g') act('torch'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
@@ -3658,7 +3667,7 @@ window.addEventListener('load', () => {
       const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 && !document.body.classList.contains('touch') ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
-      try { if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
+      try { if (G.paused) { } else if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
       render(dt); uiFrame(dt);
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }

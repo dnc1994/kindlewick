@@ -8,8 +8,11 @@ function startGame(d) {
   save();
 }
 function mouseAt(e) { INP.mx = e.clientX; INP.my = e.clientY; if (G) { INP.wx = (G.ox || 0) + INP.mx / SCALE; INP.wy = (G.oy || 0) + INP.my / SCALE; INP.mouseT = G.time; } }
+function setPause(on) { G.paused = on; $('pause').style.display = on ? 'flex' : 'none'; INP.k = {}; INP.down = false; if (on) $('tip').style.display = 'none'; sfx('tick'); }
 function hotkey(k) {
-  if (k === 'escape') { if (G.placing) G.placing = null; else UI.close(); }
+  if (G.paused) { if (k === 'escape' || k === 'p') setPause(false); return; }
+  if (k === 'p') { setPause(true); return; }
+  if (k === 'escape') { if (G.placing) G.placing = null; else if (UI.kind) UI.close(); else setPause(true); }
   else if (k === 'b') act('open:build'); else if (k === 'i' || k === 'tab') act('open:bag'); else if (k === 'k') act('open:skills');
   else if (k === 'h' || k === 'j') act('open:help'); else if (k === 'q') act('wcycle'); else if (k === 'f') eatBest(); else if ('1234'.includes(k) && k.length === 1) act('wset:' + Object.keys(WEAPONS)[+k - 1]);
   else if (k === 'r') act('call'); else if (k === 'g') act('torch'); else if (k === 't') act('auto'); else if (k === 'm') act('mute');
@@ -93,7 +96,7 @@ window.addEventListener('load', () => {
       const hp = G.map === G.over && !UI.kind && !G.placing && G.time - INP.mouseT < 4 && !document.body.classList.contains('touch') ? plotAt(Math.floor(INP.wx / TS), Math.floor(INP.wy / TS)) : null;
       G.hoverPlot = hp && canKindle(hp) ? hp : null;
       C.style.cursor = G.hoverPlot ? 'pointer' : 'crosshair';
-      try { if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
+      try { if (G.paused) { } else if (G.freeze > 0) G.freeze -= dt; else update(dt); } catch (err) { console.error(err); if (!G.errT || performance.now() - G.errT > 5000) { G.errT = performance.now(); toast('tome', 0, 'Something went wrong (' + String(err.message).slice(0, 60) + '). The game carried on.'); } if (G.map !== G.over && !G.dun) { G.map = G.over; } }
       render(dt); uiFrame(dt);
       miniT -= dt; if (miniT <= 0) { miniT = .3; drawMini(); }
     }

@@ -112,7 +112,7 @@ function banner(a, b) { const e = $('banner'); e.innerHTML = a + (b ? `<small>${
 function act(a) {
   const [cmd, x, y] = a.split(':');
   switch (cmd) {
-    case 'open': UI.open(x); break; case 'close': UI.close(); break;
+    case 'open': UI.open(x); break; case 'pause': setPause(true); break; case 'resume': setPause(false); break; case 'close': UI.close(); break;
     case 'auto': G.auto = !G.auto; G.idleT = 9; G.autoTg = null; sfx('tick'); if (G.auto) toast('xp', 0, 'Auto-forage on. Wick will gather on its own.'); break;
     case 'mute': AU.setMute(!AU.mute); break;
     case 'place': UI.close(); G.placing = x; break;
