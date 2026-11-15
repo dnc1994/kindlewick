@@ -189,7 +189,7 @@ function newGame(seed, d) {
   genWorld();
   if (d) {
     Object.assign(G, { tod: d.tod, day: d.day, glow: d.glow, inv: d.inv, stats: d.stats, quest: d.quest, auto: !!d.auto });
-    Object.assign(G.p, d.p); if (G.p.mast) { let n = 0; for (const k in G.p.mast) n += G.p.mast[k]; G.p.sp += n; delete G.p.mast; } { const p = G.p; for (const b of SKT) for (const q of b.pairs) if (p.skills[q[0]] && p.skills[q[1]]) { delete p.skills[q[1]]; p.sp++; } }
+    Object.assign(G.p, d.p); if (d.buffs) { G.buffs = {}; for (const k in d.buffs) G.buffs[k] = (G.time || 0) + d.buffs[k]; } if (G.p.mast) { let n = 0; for (const k in G.p.mast) n += G.p.mast[k]; G.p.sp += n; delete G.p.mast; } { const p = G.p; for (const b of SKT) for (const q of b.pairs) if (p.skills[q[0]] && p.skills[q[1]]) { delete p.skills[q[1]]; p.sp++; } }
     d.plots.forEach((f, i) => { G.plots[i].solved = !!(f & 2); G.plots[i].looted = !!(f & 4); });
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
@@ -207,7 +207,7 @@ function save() {
   const m = G.over, paths = []; for (let i = 0; i < m.path.length; i++) if (m.path[i]) paths.push(i);
   const pos = G.ret || { x: G.p.x, y: G.p.y }, p = G.p, bridges = []; for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === T_BRIDGE) bridges.push(i);
   const d = {
-    v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
+    v: 1, buffs: G.buffs ? Object.fromEntries(Object.entries(G.buffs).map(([k, v]) => [k, v - G.time]).filter(e => e[1] > 0)) : {}, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
     builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order, tier: b.tier, crop: b.crop })),
     p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, wlv: p.wlv, rk: p.rk, bond: p.bond, trinkets: p.trinkets, pets: p.pets, pet: p.pet }

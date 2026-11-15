@@ -27,7 +27,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  v += rankBonus(stat) + boonBonus(stat);
+  v += rankBonus(stat) + boonBonus(stat) + m3Bonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -85,7 +85,7 @@ const TIER_COST = [null, null, { brick: 10, gear: 4, cloth: 4 }, { goldbar: 8, l
 const tierable = b => WORKS[BUILD[b.k].kind] && b.k !== 'hearth';
 function upTier(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
 function overclock(b) { if (!has('overclock') || (b.ocd || 0) > G.time) { sfx('nope'); return; } b.oc = G.time + 15; b.ocd = G.time + 75; sfx('blaze'); burst(b.x, b.y - 10, ['#e58b3a', '#f2c14e'], 20, 80); }
-const buildSpeed = b => (1 + .4 * ((b.tier || 1) - 1)) * ((b.oc || 0) > G.time ? 3 : 1) * (blazing() && has('storm') && (b.k === 'wispnest' || b.k === 'delver') ? 4 : 1);
+const buildSpeed = b => (1 + .4 * ((b.tier || 1) - 1)) * ((b.oc || 0) > G.time ? 3 : 1) * (blazing() && has('storm') && (b.k === 'wispnest' || b.k === 'delver') ? 4 : 1) * ((G.festT || 0) > G.time ? 2 : 1);
 function supply(k, to, depth) { // a standing order is short of k: ask another staffed, idle workshop to make it
   for (const s of G.builds) {
     if (s === to || s.q.length || !staffed(s.k)) continue; const rid = (BUILD[s.k].recipes || []).find(x => RECIPES[x].out[0] === k); if (!rid) continue;
@@ -109,7 +109,7 @@ function m2BagHTML() {
   return h;
 }
 function m2BuildHTML(b) {
-  let h = ''; const d = BUILD[b.k];
+  let h = ''; const d = BUILD[b.k]; if (d.kind === 'museum') return museumHTML();
   if (d.kind === 'garden') h += '<p><b>Plant:</b> ' + cropsFor(b).map(c => `<button data-act="crop:${c}" class="${(b.crop || GARDEN_CROP[plotAt(b.tx, b.ty).biome]) === c ? 'on' : ''}" style="margin-right:6px">${img(c, 's')} ${ITEMS[c].n}</button>`).join('') + '</p>';
   if (tierable(b)) { const t = b.tier || 1, c = TIER_COST[t + 1]; h += `<div class="row"><div class="g"><b>Tier ${t}</b>${c ? ' &rarr; <b style="color:var(--gold)">Tier ' + (t + 1) + '</b> <small>+40% speed' + (b.k === 'wispnest' ? ', +1 wisp' : b.k === 'garden' ? ', +1 per harvest' : '') + '</small><br>' + costHTML(c) : ' <small>(highest)</small>'}</div>${c ? `<button data-act="tier" ${canAfford(c) ? '' : 'disabled'}>Upgrade</button>` : ''}</div>`; }
   if (has('overclock') && WORKS[d.kind]) { const left = Math.ceil((b.ocd || 0) - G.time); h += `<p><button data-act="oc" ${left > 0 ? 'disabled' : ''}>Overclock${(b.oc || 0) > G.time ? ' (running)' : left > 0 ? ' (' + left + 's)' : ''}</button> <small>Triple speed for 15s.</small></p>`; }

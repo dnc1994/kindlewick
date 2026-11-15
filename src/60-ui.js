@@ -12,15 +12,16 @@ const UI = {
     const k = this.kind; if (!k) return; let h = '', title = '';
     const p = G.p;
     if (k === 'build') {
-      title = 'Build';
+      title = 'Build'; const bt = UI.btab || 'all', bcat = d => d.kind === 'craft' ? 'make' : d.kind === 'garden' || d.kind === 'pen' ? 'farm' : d.light || d.kind === 'light' || d.kind === 'deco' || d.kind === 'path' ? 'light' : 'other';
+      h += '<div style="margin-bottom:8px">' + [['all', 'All'], ['make', 'Workshops'], ['farm', 'Farm'], ['light', 'Light and paths'], ['other', 'Other']].map(([a, b]) => `<button data-act="btab:${a}" class="${bt === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
       for (const id in BUILD) {
-        const d = BUILD[id]; if (d.fixed) continue; const locked = d.req && !has(d.req), ok = !locked && canAfford(d.cost);
+        const d = BUILD[id]; if (d.fixed || (bt !== 'all' && bcat(d) !== bt)) continue; const locked = d.req && !has(d.req), ok = !locked && canAfford(d.cost);
         const sk = d.req && SKILLS.flatMap(b => b.s).find(s => s[0] === d.req)[1];
         h += `<div class="row">${sprImg(id)}<div class="g"><b>${d.n}</b><br><small>${d.d}</small><br>${locked ? `<span class="cost no">Needs skill: ${sk}</span>` : costHTML(d.cost)}</div><button data-act="place:${id}" ${ok ? '' : 'disabled'}>Place</button></div>`;
       }
       h += `<p class="dim">Click the ground to place. Esc or right-click to stop. Use a building to pack it up for a full refund.</p>`;
     } else if (k === 'bag') {
-      title = 'Bag';
+      title = 'Bag'; const gt = UI.gtab || 'items'; h += '<div style="margin-bottom:8px">' + [['items', 'Items'], ['gear', 'Gear, trinkets, companions']].map(([a, b]) => `<button data-act="gtab:${a}" class="${gt === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>'; const h0 = h.length;
       const ids = Object.keys(ITEMS).filter(i => count(i) > 0); if (!ids.includes(this.sel)) this.sel = ids[0];
       h += ids.length ? `<div class="grid">${ids.map(i => `<div class="slot ${i === this.sel ? 'sel' : ''}" data-act="sel:${i}" data-tip="${ITEMS[i].n}">${img(i)}<span>${fmt(count(i))}</span></div>`).join('')}</div>` : '<p class="dim">Empty. Go hit a tree.</p>';
       if (this.sel) {
@@ -28,12 +29,15 @@ const UI = {
         h += `<hr><div class="row">${img(this.sel, 'b')}<div class="g"><b>${it.n}</b> x${n}<br><small>${ITEM_DESC[this.sel] || 'A useful material.'}</small><br><span class="cost">${img('glow', 's')}${Math.max(1, Math.floor(it.p * .6))} each</span></div>
         ${it.heal ? `<button data-act="eat:${this.sel}">Eat</button>` : ''}<button data-act="sell:${this.sel}:1">Sell 1</button><button data-act="sell:${this.sel}:10">Sell 10</button><button data-act="sell:${this.sel}:${n}">Sell all</button></div>`;
       }
+      if (gt !== 'items') h = h.slice(0, h0);
+      if (gt === 'gear') {
       h += m2BagHTML();
       h += `<hr><b>Gear</b><br>` + Object.keys(GEAR).map(g => `<span class="cost" data-tip="${GEAR[g].d}">${img(g === 'vessel' ? 'heart' : g, 's')} ${GEAR[g].n[p.gear[g]]}</span>`).join('');
-      const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join('');
+      const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join(''); }
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
       h += skillsHTML();
+    } else if (k === 'trader') { title = 'Wandering trader'; h += traderHTML();
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
       h += `<p class="dim" style="margin:0 0 6px">${d.d}</p>`;
@@ -64,11 +68,12 @@ const UI = {
       title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
       title = 'Journal'; const tab = UI.tab || 'quests';
-      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['folk', 'Folk'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
+      h += '<div style="margin-bottom:8px">' + [['quests', 'Quests'], ['feats', 'Feats'], ['pages', 'Story'], ['folk', 'Folk'], ['codex', 'Codex'], ['keys', 'Controls']].map(([a, b]) => `<button data-act="tab:${a}" class="${tab === a ? 'on' : ''}" style="margin-right:6px">${b}</button>`).join('') + '</div>';
       if (tab === 'quests') { h += QUESTS.map((q, i) => i > G.quest ? '' : `<div class="row"><div class="g"><b style="color:${i < G.quest ? 'var(--green)' : 'var(--gold)'}">${i < G.quest ? '&#10003; ' : ''}${q.t}</b><br><small>${q.d}</small></div><span class="cost">${img('glow', 's')}${q.r}</span></div>`).reverse().join(''); }
       else if (tab === 'feats') h += featsHTML();
       else if (tab === 'pages') h += pagesHTML();
       else if (tab === 'folk') h += folkHTML();
+      else if (tab === 'codex') h += codexHTML();
       else { h += `<div class="keys"><b>On a phone:</b> drag anywhere to move, hold <b>Act</b> to gather and fight, tap things to use them, tap dark land twice to kindle it.<br><b>WASD / arrows</b> move<br><b>Shift or right-click</b> dash (hurts monsters, dodges hits, hops a one-tile gap of water)<br><b>Q</b> or <b>1-4</b> switch weapon &nbsp; <b>F</b> eat something<br>In a dungeon, hearts do not regrow and falling costs half of what you found on that run.<br>Stand by water and click it to fish. Fill the Blaze meter by playing actively.<br><b>Hold click or Space</b> gather, fight, use what the brackets mark<br><b>B</b> build &nbsp; <b>I</b> bag &nbsp; <b>K</b> skills &nbsp; <b>T</b> auto-forage &nbsp; <b>M</b> sound &nbsp; <b>Esc</b> close<br>Click dark land next to yours to kindle it. If your flame goes out you simply relight at the Hearth.<br>Workshops, gardens, wisps and delvers keep working while the game is closed (up to 4 hours).</div><p style="text-align:right"><button data-act="wipe">Erase save and restart</button></p>`; }
     } else if (k === 'away') {
       const a = this.arg, m = Math.round(a.sec / 60); title = 'While you were away';
@@ -116,7 +121,7 @@ function act(a) {
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
-    case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;

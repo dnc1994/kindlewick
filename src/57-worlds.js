@@ -115,11 +115,11 @@ function buildTemple(m, S) {
   for (const [x, y] of [[31, 52], [40, 52], [35, 55]]) for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) m.slick[(y + j) * W + x + i] = 1;
   if (!S.boss) bossRoom(m, 'keystone', 37, 53, 37, 57); else if (!st('dk_temple')) put(m, { t: 'chest', tier, src: 'special', final: true, open: false }, 37, 57);
   for (const [x, y] of [[20, 44], [52, 45], [14, 41], [62, 41]]) dmob(m, 'scarab', x, y, 1, {});
-  m.rt = 0; m.tick = (m, dt) => { realmTick(m, dt); if (!S.hintSl && m.slick[Math.floor(G.p.y / TS) * W + Math.floor(G.p.x / TS)]) { S.hintSl = 1; say(['The floor is polished like glass. You will not stop until something stops you.', 'Come to rest on the golden tile.']); } };
+  m.rt = 0; m.tick = (m, dt) => { realmTick(m, dt); if (!S.hintSl && m.slick[Math.floor(G.p.y / TS) * W + Math.floor(G.p.x / TS)]) { S.hintSl = 1; say(['The floor is polished like glass. You will not stop until something stops you.', 'Come to rest on the golden tile. The dark arrow on it shows which way you must be moving to stop there.']); } };
 }
 function drawSlick(m, tx, ty, sx, sy, t) {
   const i = ty * m.w + tx; if (!m.slick[i]) return; X.fillStyle = 'rgba(190,225,235,.20)'; X.fillRect(sx, sy, 16, 16); X.fillStyle = 'rgba(255,255,255,.35)'; const o = (tx * 5 + ty * 3) % 9; X.fillRect(sx + 2 + o, sy + 3, 3, 1); X.fillRect(sx + 1 + o, sy + 4, 1, 1); X.fillRect(sx + 9 - o % 5, sy + 11, 4, 1);
-  const z = m.pad[i]; if (z && z < 100) { const on = rs('temple').pz[z - 1], g = .6 + Math.sin(t * 4) * .2; X.fillStyle = on ? '#4fb3bf' : `rgba(242,193,78,${g})`; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#ffe9a6'; X.fillRect(sx + 5, sy + 5, 6, 6); }
+  const z = m.pad[i]; if (z && z < 100) { const on = rs('temple').pz[z - 1], g = .6 + Math.sin(t * 4) * .2; X.fillStyle = on ? '#4fb3bf' : `rgba(242,193,78,${g})`; X.fillRect(sx + 2, sy + 2, 12, 12); X.fillStyle = on ? '#9be3e8' : '#ffe9a6'; X.fillRect(sx + 5, sy + 5, 6, 6); if (!on) { X.fillStyle = '#7a4a10'; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solid(m, tx + dx, ty + dy)) { X.fillRect(sx + 7 - dx * 3, sy + 7 - dy * 3, 2, 2); X.fillRect(sx + 7, sy + 7, 2, 2); X.fillRect(sx + 6 + dx * 4 - Math.abs(dy), sy + 6 + dy * 4 - Math.abs(dx), 2 + Math.abs(dy) * 2, 2 + Math.abs(dx) * 2); } } }
 }
 // ---------- wiring ----------
 Object.assign(DKINDS.mine, { d: 'Solid earth. Dig your own way down' }); Object.assign(DKINDS.temple, { d: 'Polished floors. You stop when something stops you' });

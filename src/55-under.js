@@ -26,7 +26,7 @@ const PSPR = { menhir: () => SPR.menhir, statue: e => SPR.statueD[e.dir[0] + ','
 SPR.statueD = {}; for (const [d, eyes] of [['1,0', [[7, 2], [8, 2], [8, 3]]], ['-1,0', [[3, 2], [4, 2], [3, 3]]], ['0,1', [[4, 2], [7, 2], [4, 3], [7, 3]]], ['0,-1', []]]) { const c = cv(12, 13), x = c.getContext('2d'); x.drawImage(SPR.statue, 0, 0); x.fillStyle = '#9be3e8'; for (const [a, b] of eyes) x.fillRect(a, b, 1, 1); if (d === '0,-1') { x.fillStyle = '#6b6f7a'; x.fillRect(4, 2, 4, 2); } SPR.statueD[d] = c; }
 // ---------- generation ----------
 function genUnder() {
-  const m = newMap(WORLD, WORLD, 'dun'); m.tiles.fill(T_VOID); m.dk = 'under'; m.under = true; m.name = DKINDS.under.n; m.tint = DKINDS.under.tint; m.tier = dtier(); m.dark = st('sunlit') ? .3 : .88; m.zones = [];
+  const m = newMap(WORLD, WORLD, 'dun'); m.tiles.fill(T_VOID); m.dk = 'under'; m.under = true; m.name = DKINDS.under.n; m.tint = null; m.ts = RT.under; m.tick = underTick; m.tier = dtier(); m.dark = st('sunlit') ? .3 : .88; m.zones = [];
   const S = G.seed + 777, own = G.plots.filter(p => p.owned), W = WORLD;
   for (const pl of own) {
     const ox = pl.px * PLOT, oy = pl.py * PLOT, big = pl.ring === 0 || (pl.feat && pl.feat.k === 'wonder');
@@ -52,7 +52,7 @@ function genUnder() {
     const r = mulberry(G.seed + pl.i * 131 + G.day * 17), ox = pl.px * PLOT, oy = pl.py * PLOT, deep = pl.ring;
     const tbl = [['amber', 3], ['glowshroom', 3], ['coalrock', 2], ['ironrock', 2], ['goldrock', 1 + deep], ['luminite', 1 + deep], ['crystal', 1], ['obsidian', deep]];
     for (let n = 0, t = 0; n < 6 && t < 60; t++) { const x = ox + 1 + Math.floor(r() * 10), y = oy + 1 + Math.floor(r() * 10), i = y * W + x; let w = r() * tbl.reduce((a, e) => a + e[1], 0), k = tbl[0][0]; for (const e of tbl) { w -= e[1]; if (w <= 0) { k = e[0]; break; } } if (!dfree(m, x, y) || Math.hypot(x - 42, y - 41) < 4) continue; n++; if (G.umined.s[i]) continue; m.seeded.push([i, put(m, { t: 'node', k, hp: NODES[k].hp, hit: 0 }, x, y)]); }
-    if (pl.ring === 0) continue; const pool = BIOME_MOBS[pl.biome].map(e => Array.isArray(e) ? e[0] : e).filter(k => MOBS[k] && MOBS[k].dmg); if (!pool.length) pool.push('gloomling');
+    if (pl.ring === 0) continue; const pool = BIOME_MOBS[pl.biome].map(e => Array.isArray(e) ? e[0] : e).filter(k => MOBS[k] && MOBS[k].dmg); if (!pool.length) pool.push('gloomling'); pool.push('crawler', 'crawler', 'lampeater'); underGarden(m, pl, ox, oy);
     for (let n = 0; n < 2 + (pl.ring > 1 ? 1 : 0); n++) { const q2 = dpick(m, ox + 1, oy + 1, ox + 10, oy + 10); if (q2) { const e = dmob(m, pick(pool), q2[0], q2[1], 1.4); if (Math.random() < .12) { e.elite = true; e.hp *= 6; e.mhp = e.hp; } } }
   }
   return m;
