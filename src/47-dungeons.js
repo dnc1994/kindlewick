@@ -73,7 +73,7 @@ const GEN = {
         if (m.wave > 0 && !m.paid) {
           m.paid = 1; G.stats.pit = Math.max(st('pit'), m.wave); if (m.wave >= 5) G.stats.dk_arena = 1;
           dropItem(m, 'glow', 14 * m.wave * m.tier, cx * TS + 8, cy * TS + 8); sfx('done');
-          if (m.wave % 3 === 0) { const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]) + Math.floor(m.wave / 3), cx * TS + 8, cy * TS + 8); float(cx * TS + 8, cy * TS - 10, 'BONUS!', '#f2c14e'); sfx('chest'); }
+          if (m.wave % 3 === 0) { const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]) + Math.floor(m.wave / 3), cx * TS + 8, cy * TS + 8); float(cx * TS + 8, cy * TS - 10, 'BONUS!', '#f2c14e'); sfx('chest'); if (Math.random() < .4) giveTrinket(m.tier); }
         }
         m.wt -= dt;
         if (m.wt <= 0) {

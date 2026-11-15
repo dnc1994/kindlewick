@@ -69,7 +69,7 @@ function drawNpc(e, sx, sy, t) {
 // ---------- standing orders: a staffed workshop keeps one recipe going, leaving 20 of each ingredient ----------
 function standing(b) {
   if (!b.order || !staffed(b.k)) return false; const r = RECIPES[b.order];
-  for (const k in r.in) if (count(k) < r.in[k] + 20) return false;
+  for (const k in r.in) if (count(k) < r.in[k] + 20) { supply(k, b); return false; }
   pay(r.in); b.q.push({ r: b.order, n: 1 }); return true;
 }
 function setOrder(b, rid) { b.order = b.order === rid ? null : rid; sfx('tick'); }

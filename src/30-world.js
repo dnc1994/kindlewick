@@ -192,7 +192,7 @@ function newGame(seed, d) {
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
     for (const i of d.paths || []) if (G.over.tiles[i] === T_LAND || G.over.tiles[i] === T_GRASS) { G.over.path[i] = 1; G.over.tiles[i] = T_LAND; }
-    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null }); }
+    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null, tier: b.tier || 1, crop: b.crop || null }); }
     G.over.ents = G.over.ents.filter(e => !e.dead); spawnFolk();
   } else {
     addBuild('hearth', 42, 42);
@@ -207,8 +207,8 @@ function save() {
   const d = {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
-    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
+    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order, tier: b.tier, crop: b.crop })),
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }

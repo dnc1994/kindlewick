@@ -93,7 +93,7 @@ hr{border:0;border-top:2px solid var(--panel2);margin:8px 0}
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="sp"></div></div>
+<div id="hud"><div id="hearts"></div><div id="lv"><span id="lvn">LV 1</span><div id="xpb"><div id="xpf"></div></div></div><div id="blz"><i id="blzf"></i></div><div id="glow"></div><div id="buffs" style="color:var(--green);text-shadow:2px 2px 0 var(--ink)"></div><div id="sp"></div></div>
 <div id="right"><canvas id="mini" width="56" height="56"></canvas><div id="clock"></div></div>
 <div id="toasts"></div>
 <div id="quest" class="box"></div>
@@ -701,7 +701,7 @@ function newGame(seed, d) {
     d.plots.forEach((f, i) => { if (f & 1) kindle(G.plots[i], true); });
     for (const i of d.bridges || []) G.over.tiles[i] = T_BRIDGE;
     for (const i of d.paths || []) if (G.over.tiles[i] === T_LAND || G.over.tiles[i] === T_GRASS) { G.over.path[i] = 1; G.over.tiles[i] = T_LAND; }
-    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null }); }
+    for (const b of d.builds) { const o = G.over.occ[b.ty * WORLD + b.tx]; if (o) kill(G.over, o); G.over.tiles[b.ty * WORLD + b.tx] = T_LAND; addBuild(b.k, b.tx, b.ty, { q: b.q || [], p: b.p || 0, order: b.order || null, tier: b.tier || 1, crop: b.crop || null }); }
     G.over.ents = G.over.ents.filter(e => !e.dead); spawnFolk();
   } else {
     addBuild('hearth', 42, 42);
@@ -716,8 +716,8 @@ function save() {
   const d = {
     v: 1, seed: G.seed, tod: G.tod, day: G.day, glow: G.glow, inv: G.inv, stats: G.stats, quest: G.quest, auto: G.auto, last: Date.now(),
     plots: G.plots.map(q => (q.owned ? 1 : 0) | (q.solved ? 2 : 0) | (q.looted ? 4 : 0)), paths, bridges,
-    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order })),
-    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon }
+    builds: G.builds.map(b => ({ k: b.k, tx: b.tx, ty: b.ty, q: b.q, p: b.p, order: b.order, tier: b.tier, crop: b.crop })),
+    p: { x: pos.x, y: pos.y, hp: p.hp, lvl: p.lvl, xp: p.xp, sp: p.sp, skills: p.skills, gear: p.gear, relics: p.relics, weapons: p.weapons, weapon: p.weapon, trinkets: p.trinkets, pets: p.pets, pet: p.pet }
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
 }
@@ -726,7 +726,7 @@ function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY))
 // ---- 40-game.js
 // Gameplay: player, combat, gathering, buildings, puzzles, idle systems.
 const INP = { k: {}, mx: 0, my: 0, wx: 0, wy: 0, down: false, pressed: false, mouseT: -9 };
-const maxHP = () => 5 + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0);
+const maxHP = () => 5 + GEAR.vessel.val[G.p.gear.vessel] + (has('stout') ? 2 : 0) + (G.p.relics.root ? 2 : 0) + tk('hp');
 const count = id => G.inv[id] || 0;
 const xpNeed = l => 14 + l * 14 + l * l * 4;
 const bump = (k, n = 1) => G.stats[k] = st(k) + n;
@@ -734,7 +734,7 @@ function canAfford(cost, mult = 1) { for (const k in cost) if (count(k) < cost[k
 function pay(cost, mult = 1) { for (const k in cost) G.inv[k] -= cost[k] * mult; UI.dirty = true; }
 function refund(cost, mult = 1) { for (const k in cost) G.inv[k] = count(k) + cost[k] * mult; UI.dirty = true; }
 function addItem(id, n, quiet) {
-  if (id === 'glow') { n = Math.round(n * (has('haggle') ? 1.3 : 1) * (st('w_colossus') ? 1.25 : 1)); G.glow += n; bump('earned', n); }
+  if (id === 'glow') { n = Math.round(n * (has('haggle') ? 1.3 : 1) * (st('w_colossus') ? 1.25 : 1) * (1 + tk('glow') / 100)); G.glow += n; bump('earned', n); }
   else {
     if (!st('g_' + id)) { bump('disc'); if (!G.offline && G.time > 1) { toast(id, 0, 'New discovery: ' + ITEMS[id].n); G.p.xp += 5; } }
     G.inv[id] = count(id) + n; bump('g_' + id, n);
@@ -743,7 +743,7 @@ function addItem(id, n, quiet) {
   UI.dirty = true;
 }
 function gainXP(n) {
-  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1) * (helped('quill') ? 1.3 : met('quill') ? 1.15 : 1);
+  const p = G.p; p.xp += n * (has('scholar') ? 1.3 : 1) * (helped('quill') ? 1.3 : met('quill') ? 1.15 : 1) * (1 + tk('xp') / 100);
   while (p.xp >= xpNeed(p.lvl)) {
     p.xp -= xpNeed(p.lvl); p.lvl++; p.sp++; p.hp = maxHP();
     if (!G.offline) { banner('LEVEL ' + p.lvl, '+1 skill point &middot; press K'); sfx('level'); burst(p.x, p.y - 8, ['#f2c14e', '#ffe9a6', '#9be3e8'], 24, 70); }
@@ -760,10 +760,10 @@ function dropItem(map, item, n, x, y) {
 function breakNode(map, e, byWisp) {
   const d = NODES[e.k]; kill(map, e);
   if (e.plot !== undefined && map === G.over) G.plots[e.plot].n--;
-  const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1);
+  const mult = (e.gild ? 3 : 1) * (!byWisp && blazing() ? 2 : 1) * (!byWisp && has('moon') && G.night ? 2 : 1);
   for (const [it, a, b, ch] of d.drops) {
     if (Math.random() > ch) continue;
-    let n = (rint(a, b) + (has('bounty') && it !== 'glow' ? 1 : 0)) * mult; if (has('keen') && Math.random() < .25) n *= 2;
+    let n = (rint(a, b) + (has('bounty') && it !== 'glow' ? 1 : 0)) * mult; if (Math.random() < (has('keen') ? .25 : 0) + (byWisp ? 0 : tk('loot') / 100)) n *= 2;
     if (byWisp) { addItem(it, n, true); } else dropItem(map, it, n, e.x, e.y - 4);
   }
   if (Math.random() < .3) { if (byWisp) addItem('glow', 1, true); else dropItem(map, 'glow', rint(1, 2) * mult, e.x, e.y - 4); }
@@ -774,7 +774,7 @@ function breakNode(map, e, byWisp) {
 }
 function hurt(n, fx, fy) {
   const p = G.p; if (p.inv > 0) return;
-  p.hp -= n; p.inv = .9; p.regen = 0; G.shake = .25; sfx('hurt');
+  p.hp -= n; p.inv = .9; p.regen = 0; G.shake = .25; sfx('hurt'); m2Hurt();
   const d = Math.hypot(p.x - fx, p.y - fy) || 1; p.kx = (p.x - fx) / d * 120; p.ky = (p.y - fy) / d * 120;
   burst(p.x, p.y - 6, ['#d0483f', '#f4ecd8'], 8, 60); UI.dirty = true;
   if (p.hp <= 0) {
@@ -802,7 +802,7 @@ function mobDie(map, e) {
   }
 }
 function hitMob(map, e, dmg) {
-  const p = G.p, crit = Math.random() < .12; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
+  const p = G.p, crit = Math.random() < .12 + tk('crit') / 100; if (blazing()) dmg *= 1.5; if (crit) { dmg *= 2; bump('crits'); sfx('crit'); G.freeze = .04; }
   e.hp -= dmg; e.hit = .15; e.wasHit = true; addBlaze(2);
   const d = Math.hypot(e.x - p.x, e.y - p.y) || 1; if (!e.boss) { e.kx = (e.x - p.x) / d * 110; e.ky = (e.y - p.y) / d * 110; }
   float(e.x, e.y - 14 - (e.elite ? 12 : 0), Math.round(dmg) + (crit ? '!' : ''), crit ? '#f2c14e' : '#ffe9a6'); burst(e.x, e.y - 5, crit ? ['#f2c14e', '#ffffff'] : ['#f4ecd8'], crit ? 10 : 4, crit ? 80 : 45);
@@ -817,6 +817,7 @@ function openChest(map, e) {
   if (e.final) dunCleared(map, e);
   if (e.src !== 'room' && e.src !== 'cache') givePage();
   if (e.src === 'boss' && t === 1) joinFolk('ashby', e.x, e.y + 12);
+  m2Chest(map, e, t);
   if (e.plot !== undefined) G.plots[e.plot].looted = true;
   if (e.src === 'shrine') { G.p.sp++; toast('tome', 1, 'Skill point'); }
   if (e.src === 'boss') {
@@ -873,10 +874,11 @@ function doAction(e) {
   if (e.t === 'node') {
     const d = NODES[e.k]; p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'pick'; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
     if ((d.tier || 0) > p.gear.pick) { if (G.time - (e.warn || -9) > 1.2) { e.warn = G.time; float(e.x, e.y - 20, 'NEEDS ' + TIER_NAME[d.tier] + ' PICK', '#e0584e'); sfx('nope'); } return; }
-    let pw = GEAR.pick.val[p.gear.pick] * (blazing() ? 2 : 1); const crit = Math.random() < .12;
+    let pw = GEAR.pick.val[p.gear.pick] * (blazing() ? 2 : 1) * (1 + tk('pick') / 100); const crit = Math.random() < .12 + tk('crit') / 100;
     if (crit) { pw *= 2; bump('crits'); float(e.x, e.y - 22, 'CRIT!', '#f2c14e'); sfx('crit'); G.freeze = .04; }
     e.hp -= pw; e.hitT = G.time; matFx(e, crit ? 10 : 5); addBlaze(1);
     if (e.hp <= 0) breakNode(m, e);
+    m2NodeHit(e, pw, crit);
     if (curW() === 'hammer') hammerNodes(e, pw);
   } else if (e.t === 'mob') attack(e);
   else if (!fresh) return;
@@ -937,7 +939,7 @@ function updatePlayer(dt) {
   if (INP.dash && !auto) tryDash(ix, iy);
   const l = Math.hypot(ix, iy);
   if (G.fish) tickFish(dt, l > 0 || p.dashT > 0);
-  let spd = 68 * GEAR.boots.val[p.gear.boots] * (has('swift') ? 1.15 : 1) * (blazing() ? 1.25 : 1);
+  let spd = 68 * GEAR.boots.val[p.gear.boots] * (has('swift') ? 1.15 : 1) * (blazing() ? 1.25 : 1) * (1 + tk('speed') / 100);
   if (m.kind === 'over' && m.path[Math.floor(p.y / TS) * m.w + Math.floor(p.x / TS)]) spd *= 1.25;
   const f = Math.pow(.0005, dt); p.kx *= f; p.ky *= f;
   if (l > 0) { ix /= l; iy /= l; p.walk += dt * 10; if (Math.abs(ix) > .2) p.face = ix > 0 ? 1 : -1; if (Math.floor(p.walk * .5) !== Math.floor((p.walk - dt * 10) * .5)) { sfx('step'); G.fx.push({ x: p.x - ix * 3, y: p.y, vx: -ix * 8 + rnd(-4, 4), vy: -6, life: .3, col: '#f4ecd880', g: 0, sz: 2 }); } } else p.walk = 0;
@@ -992,7 +994,7 @@ function updateMob(e, dt, m) {
   if (e.k === 'glint') tickGlint(e, dt, m);
 }
 function updateEnts(dt) {
-  const m = G.map, p = G.p, mag = blazing() ? 110 : has('magnet') ? 80 : 30;
+  const m = G.map, p = G.p, mag = (blazing() ? 110 : has('magnet') ? 80 : 30) + tk('magnet');
   for (const e of m.ents) {
     if (e.dead) continue;
     if (e.t === 'mob') updateMob(e, dt, m);
@@ -1019,8 +1021,9 @@ function updateEnts(dt) {
 function tickBuilds(dt0, off) {
   const p = G.p, dawn = p.relics.dawn ? 2 : 1; if (off) relight();
   for (const b of G.builds) {
-    const dt = dt0 * (b.lit ? litBonus() : 1);
+    const dt = dt0 * (b.lit ? litBonus() : 1) * buildSpeed(b);
     const d = BUILD[b.k], plot = plotAt(b.tx, b.ty), vis = !off && G.map === G.over;
+    if (d.kind === 'pen') { tickPen(b, dt, vis); continue; }
     if (d.kind === 'craft') {
       if (!b.q.length && !standing(b)) continue;
       const r = RECIPES[b.q[0].r]; b.p += dt * (has('quick') ? 1.35 : 1) * (b.k === 'kiln' && p.relics.crown ? 2 : 1) * (st('w_forge') ? 1.5 : 1) * folkSpeed(b.k);
@@ -1030,18 +1033,19 @@ function tickBuilds(dt0, off) {
         const n = rc.out[1] * (has('thrift') && Math.random() < .25 ? 2 : 1);
         addItem(rc.out[0], n, true); bump('c_' + rc.out[0], n);
         if (vis) { float(b.x, b.y - 20, '+' + n + ' ' + (rc.out[0] === 'glow' ? 'GLOW' : ITEMS[rc.out[0]].n), '#8fd06a'); if (dist(b, p) < 160) sfx('done'); }
+        if (b.q[0].to && vis) haulFx(b, b.q[0].to);
         if (--b.q[0].n <= 0) b.q.shift();
         if (!b.q.length) b.p = 0;
       }
       void r;
     } else if (d.kind === 'garden') {
       b.p += dt * (has('regrow') ? 1.4 : 1) * (st('w_lily') ? 2 : 1) * (helped('juniper') ? 1.5 : 1);
-      if (b.p >= 45) { b.p = 0; const n = rint(1, 2) + (met('juniper') ? 1 : 0); addItem(GARDEN_CROP[plot.biome], n, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
+      if (b.p >= 45) { b.p = 0; const n = rint(1, 2) + (met('juniper') ? 1 : 0); addItem(b.crop || GARDEN_CROP[plot.biome], n + (b.tier || 1) - 1, true); if (vis) float(b.x, b.y - 12, '+' + n, '#8fd06a'); }
     } else if (d.kind === 'delver') {
       b.p += dt * dawn;
       if (b.p >= 20) { b.p = 0; const it = wpick(DELVER_YIELD[plot.biome]); addItem(it, 1, true); if (vis) { float(b.x, b.y - 18, '+1', '#8fd06a'); burst(b.x, b.y - 2, ['#9aa0a8'], 3, 30); } }
     } else if (d.kind === 'wisp') {
-      const want = has('twin') ? 2 : 1; while (b.wisps.length < want) b.wisps.push({ x: b.x + 4, y: b.y - 14, st: 0, t: rnd(1), tg: null, ph: rnd(6) });
+      const want = (has('twin') ? 2 : 1) + (b.tier || 1) - 1; while (b.wisps.length < want) b.wisps.push({ x: b.x + 4, y: b.y - 14, st: 0, t: rnd(1), tg: null, ph: rnd(6) });
       for (const w of b.wisps) {
         if (off || G.map !== G.over) { // abstract yield while away or underground
           w.t += dt * dawn; if (w.t > 20) { w.t = 0; const tbl = BIOME_NODES[plot.biome].filter(e => (NODES[e[0]].tier || 0) <= p.gear.pick); const nd = NODES[wpick(tbl)]; for (const [it, a, c, ch] of nd.drops) if (Math.random() <= ch) addItem(it, rint(a, c), true); }
@@ -1087,7 +1091,7 @@ function updateSpawns(dt) {
   }
 }
 // ---------- player verbs used by the UI ----------
-function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP()) { sfx('nope'); return; } G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h + (helped('marrow') ? h : met('marrow') ? 1 : 0)); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
+function eat(id) { const p = G.p, h = ITEMS[id].heal; if (!h || !count(id)) return; if (p.hp >= maxHP() && !ITEMS[id].buff) { sfx('nope'); return; } m2Eat(id); G.inv[id]--; p.hp = Math.min(maxHP(), p.hp + h + (helped('marrow') ? h : met('marrow') ? 1 : 0)); sfx('pick'); burst(p.x, p.y - 8, ['#8fd06a', '#d0483f'], 8, 50); UI.dirty = true; }
 function sell(id, n) { n = Math.min(n, count(id)); if (n <= 0) return; G.inv[id] -= n; addItem('glow', ITEMS[id].p * n); sfx('coin'); }
 function queue(b, rid, n) { const r = RECIPES[rid]; n = Math.min(n, 99); while (n > 0 && !canAfford(r.in, n)) n--; if (n <= 0) { sfx('nope'); return; } pay(r.in, n); const l = b.q[b.q.length - 1]; if (l && l.r === rid) l.n += n; else b.q.push({ r: rid, n }); sfx('tick'); }
 function unqueue(b, i) { const e = b.q[i]; if (!e) return; refund(RECIPES[e.r].in, e.n); b.q.splice(i, 1); if (i === 0) b.p = 0; sfx('tick'); }
@@ -1137,7 +1141,7 @@ function update(dt) {
   G.time += dt; G.tod += dt / 420; if (G.tod >= 1) { G.tod -= 1; G.day++; }
   const wasNight = G.night; G.night = darkness() > .4;
   if (wasNight && !G.night) for (const e of G.over.ents) if (e.t === 'mob' && e.k === 'gloomling' && !e.guard) { kill(G.over, e); burst(e.x, e.y - 4, ['#6f4a9c'], 8, 40); }
-  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt); tickFolk(dt);
+  updatePlayer(dt); updateEnts(dt); tickBuilds(dt); updateSpawns(dt); tickFun(dt); tickMap(dt); tickDun(dt); tickM1(dt); tickFolk(dt); tickM2(dt);
   for (const f of G.fx) { f.life -= dt; f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   if (G.fx.length) G.fx = G.fx.filter(f => f.life > 0);
   for (const f of G.floats) { f.life -= dt; f.y -= 14 * dt; }
@@ -1166,9 +1170,10 @@ const blazing = () => G.blazeT > 0;
 function addBlaze(n) {
   if (blazing() || G.offline) return;
   if (G.auto && G.idleT > 1) n *= .4;
+  n *= 1 + tk('blaze') / 100;
   G.blaze = Math.min(100, (G.blaze || 0) + n); G.blazeIdle = 0;
   if (G.blaze >= 100) {
-    const p = G.p; G.blazeT = 10; bump('blazes'); banner('BLAZE!', 'Double loot &middot; double speed'); sfx('blaze'); G.shake = .3;
+    const p = G.p; G.blazeT = has('emberheart') ? 15 : 10; bump('blazes'); banner('BLAZE!', 'Double loot &middot; double speed'); sfx('blaze'); G.shake = .3;
     burst(p.x, p.y - 8, ['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f'], 50, 130);
     if (st('blazes') === 1) toast('xp', 0, 'Blaze! Gathering and fighting fills the meter. Use it well.');
   }
@@ -1178,14 +1183,14 @@ function tryDash(ix, iy) {
   const p = G.p; if (p.dashCd > 0 || G.placing) return;
   let dx = ix, dy = iy;
   if (!dx && !dy) { if (G.time - INP.mouseT < 2) { dx = INP.wx - p.x; dy = INP.wy - (p.y - 5); } else dx = p.face; }
-  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
+  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65 * (1 - Math.min(60, tk('dash')) / 100); p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
   if (Math.abs(p.dx) > .2) p.face = p.dx > 0 ? 1 : -1; sfx('dash');
 }
 function dashFx(m) {
   const p = G.p;
   for (let i = 0; i < 2; i++) G.fx.push({ x: p.x + rnd(-3, 3), y: p.y - rnd(2, 12), vx: -p.dx * 20, vy: -p.dy * 20, life: .3, col: pick(['#f4ecd8', '#f2c14e', '#e58b3a']), g: 0, sz: 2 });
-  const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
-  for (const o of m.ents) if (o.t === 'mob' && !o.dead && o.dashId !== p.dashId && Math.hypot(o.x - p.x, o.y - p.y) < (o.elite || o.boss ? 18 : 12)) { o.dashId = p.dashId; hitMob(m, o, dmg); bump('dashHits'); addBlaze(3); }
+  const dmg = wdmg() * (has('dashstrike') ? 3 : 1);
+  for (const o of m.ents) if (o.t === 'mob' && !o.dead && o.dashId !== p.dashId && Math.hypot(o.x - p.x, o.y - p.y) < (o.elite || o.boss ? 18 : 12)) { o.dashId = p.dashId; hitMob(m, o, dmg); if (o.dead && has('dashstrike')) p.dashCd = 0; bump('dashHits'); addBlaze(3); }
 }
 function fleeAI(e, dt, dx, dy, ds) {
   const s = MOBS[e.k].spd; e.pan = (e.pan || 0) - dt;
@@ -1232,7 +1237,7 @@ function tickFun(dt) {
   if (blazing()) {
     G.blazeT -= dt; G.blaze = Math.max(0, G.blazeT * 10);
     if (Math.random() < dt * 30) G.fx.push({ x: p.x + rnd(-4, 4), y: p.y - rnd(0, 12), vx: rnd(-8, 8), vy: rnd(-40, -15), life: rnd(.3, .6), col: pick(['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f']), g: 0, sz: Math.random() < .4 ? 2 : 1 });
-  } else { G.blazeIdle = (G.blazeIdle || 0) + dt; if (G.blazeIdle > 4 && G.blaze > 0) G.blaze = Math.max(0, G.blaze - dt * 6); }
+  } else { G.blazeIdle = (G.blazeIdle || 0) + dt; if (G.blazeIdle > 4 && G.blaze > 0 && !has('emberheart')) G.blaze = Math.max(0, G.blaze - dt * 6); }
   if (AU.lp) AU.lp.frequency.value = blazing() ? 5200 : 1500;
   G.pcT = (G.pcT || 0) - dt; if (G.pcT <= 0) G.pc = 0;
   G.stars = G.stars || [];
@@ -1551,7 +1556,7 @@ const GEN = {
         if (m.wave > 0 && !m.paid) {
           m.paid = 1; G.stats.pit = Math.max(st('pit'), m.wave); if (m.wave >= 5) G.stats.dk_arena = 1;
           dropItem(m, 'glow', 14 * m.wave * m.tier, cx * TS + 8, cy * TS + 8); sfx('done');
-          if (m.wave % 3 === 0) { const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]) + Math.floor(m.wave / 3), cx * TS + 8, cy * TS + 8); float(cx * TS + 8, cy * TS - 10, 'BONUS!', '#f2c14e'); sfx('chest'); }
+          if (m.wave % 3 === 0) { const l = pick(CHEST_LOOT[m.tier]); dropItem(m, l[0], rint(l[1], l[2]) + Math.floor(m.wave / 3), cx * TS + 8, cy * TS + 8); float(cx * TS + 8, cy * TS - 10, 'BONUS!', '#f2c14e'); sfx('chest'); if (Math.random() < .4) giveTrinket(m.tier); }
         }
         m.wt -= dt;
         if (m.wt <= 0) {
@@ -1771,7 +1776,7 @@ ICON.bow = mk('..kkkk../.knnnwk./knk..wk./kn..wk../kn.wk.../knwk..../.kk.....');
 const owns = w => w === 'blade' || !!(G.p.weapons || {})[w];
 const curW = () => G.p.weapon || 'blade';
 const ranged = () => curW() === 'bow' || curW() === 'wand';
-const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1);
+const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1) * (1 + tk('dmg') / 100);
 function setWeapon(w) { if (!owns(w)) return; G.p.weapon = w; sfx('tick'); UI.dirty = true; }
 function cycleWeapon() { const l = Object.keys(WEAPONS).filter(owns); setWeapon(l[(l.indexOf(curW()) + 1) % l.length]); if (l.length < 2) toast('blade', 0, 'Make more weapons at a Workbench.'); }
 function buyWeapon(w) { const c = WEAPONS[w].cost; if (owns(w) || !canAfford(c)) { sfx('nope'); return; } pay(c); (G.p.weapons = G.p.weapons || {})[w] = 1; G.p.weapon = w; bump('weapons'); sfx('level'); banner(WEAPONS[w].n.toUpperCase(), WEAPONS[w].d + ' Q to switch'); }
@@ -1919,7 +1924,7 @@ function drawNpc(e, sx, sy, t) {
 // ---------- standing orders: a staffed workshop keeps one recipe going, leaving 20 of each ingredient ----------
 function standing(b) {
   if (!b.order || !staffed(b.k)) return false; const r = RECIPES[b.order];
-  for (const k in r.in) if (count(k) < r.in[k] + 20) return false;
+  for (const k in r.in) if (count(k) < r.in[k] + 20) { supply(k, b); return false; }
   pay(r.in); b.q.push({ r: b.order, n: 1 }); return true;
 }
 function setOrder(b, rid) { b.order = b.order === rid ? null : rid; sfx('tick'); }
@@ -2021,7 +2026,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
     else if (e.k === 'garden') {
-      const st = Math.min(3, Math.floor(e.p / 45 * 4)), crop = GARDEN_CROP[plotAt(e.tx, e.ty).biome], cc = crop === 'berry' ? '#d0483f' : crop === 'fruit' ? '#e79ac0' : '#9be3e8';
+      const st = Math.min(3, Math.floor(e.p / 45 * 4)), crop = e.crop || GARDEN_CROP[plotAt(e.tx, e.ty).biome], cc = crop === 'wheat' ? '#f2c14e' : crop === 'berry' ? '#d0483f' : crop === 'fruit' ? '#e79ac0' : '#9be3e8';
       for (let i = 0; i < 4; i++) { const gx = sx - 6 + i * 4, gy = sy - 2; if (st > 0) { X.fillStyle = '#7fb860'; X.fillRect(gx, gy - st, 1, st + 1); X.fillRect(gx + 1, gy - st + 1, 1, 1); } if (st === 3) { X.fillStyle = cc; X.fillRect(gx - 1, gy - 3, 2, 2); } }
     } else if (e.k === 'delver') { const a = Math.floor(t * 4) % 2; X.fillStyle = '#c7d0d9'; X.fillRect(sx - 1, sy - 3 + a, 2, 3); }
     if (e.q.length) { const r = RECIPES[e.q[0].r]; X.fillStyle = '#1a1423'; const bh = Math.max(h, 16); X.fillRect(sx - 7, sy - bh - 3, 14, 3); X.fillStyle = '#e58b3a'; X.fillRect(sx - 6, sy - bh - 2, Math.round(12 * clamp(e.p / r.t, 0, 1)), 1); }
@@ -2093,7 +2098,7 @@ function render(dt) {
     X.fillStyle = '#4fb3bf'; X.fillRect(wx - 2, wy - 1, 5, 3); X.fillRect(wx - 1, wy - 2, 3, 5); X.fillStyle = '#9be3e8'; X.fillRect(wx - 1, wy - 1, 3, 3); X.fillStyle = '#fff'; X.fillRect(wx, wy, 1, 1);
     if (Math.random() < .2) G.fx.push({ x: w.x, y: w.y, vx: rnd(-5, 5), vy: rnd(2, 8), life: .5, col: '#9be3e8', g: 0, sz: 1 });
   }
-  drawMapOver(ox, oy, t);
+  drawMapOver(ox, oy, t); drawM2(ox, oy, t);
   // target brackets
   const tg = p.target;
   if (tg && !tg.dead && !G.placing) {
@@ -2114,7 +2119,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0) + tk('light'));
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }
@@ -2158,6 +2163,141 @@ function drawMini() {
   if (Math.floor(G.time * 3) % 2) { c.fillStyle = '#fff'; c.fillRect(Math.floor(G.p.x / TS / PLOT * 8) - 1, Math.floor(G.p.y / TS / PLOT * 8) - 1, 2, 2); }
 }
 
+// ---- 51-m2.js
+// Milestone 2: trinkets, companions, perk skills, building tiers and supply chains, farming, ranching, cooking buffs.
+// ---------- content ----------
+Object.assign(ITEMS, {
+  wheat: { n: 'Wheat', p: 2 }, wool: { n: 'Tuft Wool', p: 6 }, milk: { n: 'Tuft Milk', p: 5, heal: 1 }, bread: { n: 'Bread', p: 10, heal: 3 },
+  pie: { n: 'Berry Pie', p: 30, heal: 3, buff: 'swift' }, chowder: { n: 'Fish Chowder', p: 36, heal: 4, buff: 'lucky' }, feast: { n: 'Glow Feast', p: 80, heal: 99, buff: 'mighty' }
+});
+Object.assign(ITEM_DESC, { wheat: 'Grows in any Garden Bed. Bake it at the Hearth.', wool: 'From a Tuftle Pen. Two make a Cloth.', milk: 'From a Tuftle Pen. Restores 1 heart, better cooked.', bread: 'Eat to restore 3 hearts.', pie: 'Restores 3 hearts and makes you 20% faster for 3 minutes.', chowder: 'Restores 4 hearts and gives 25% double loot for 3 minutes.', feast: 'Fully restores you and gives +30% damage for 3 minutes.' });
+Object.assign(RECIPES, {
+  bread: { in: { wheat: 3 }, out: ['bread', 1], t: 6 }, pie: { in: { wheat: 2, berry: 4 }, out: ['pie', 1], t: 10 }, chowder: { in: { fish: 2, milk: 1 }, out: ['chowder', 1], t: 10 },
+  feast: { in: { stew: 1, bread: 1, milk: 1 }, out: ['feast', 1], t: 14 }, woolcloth: { in: { wool: 2 }, out: ['cloth', 1], t: 5 }
+});
+BUILD.hearth.recipes.push('bread', 'pie', 'chowder', 'feast'); BUILD.workbench.recipes.push('woolcloth');
+BUILD.pen = { n: 'Tuftle Pen', d: 'A Tuftle moves in and gives wool and milk. Works faster in lamplight.', cost: { wood: 12, fiber: 10, rope: 2 }, kind: 'pen' };
+WORKS.pen = 1;
+ICON.wheat = mk('..y..y../.yky.yk./.ykyykyk/..yk.yk./..gk.gk./..gk.gk./..kk.kk.'); ICON.wool = mk('..kkkk../.kwwwwk./kwwWwwwk/kwwwwWwk/kwWwwwwk/.kwwwwk./..kkkk..'); ICON.milk = mk('..kkkk../..kiik../.kkkkkk./.kwwwwk./.kwwwWk./.kwwWWk./.kkkkkk.');
+ICON.bread = mk('......../.kkkkkk./ktttttnk/ktuttunk/kttttnnk/.kkkkkk.'); ICON.pie = mk('......../..kkkk../.kmrmrk./ktttttnk/knnnnnnk/.kkkkkk.'); ICON.chowder = mk('..w..w../...w..../kkkkkkkk/kwwwbwwk/.kwwwWk./..kkkk..'); ICON.feast = mk('.f.f.f../..f.f.../kkkkkkkk/kyyyfyyk/.kyyyok./..kkkk..');
+ICON.tr0 = mk('..kkkk../.kiiiik./kiikkiik/kikWWkik/kikWWkik/kiikkiik/.kiiiik./..kkkk..'); ICON.tr1 = mk('..kkkk../.kcccck./kcckkcck/kckwwkck/kckwwkck/kcckkcck/.kcccck./..kkkk..'); ICON.tr2 = ICON.relic;
+SPR.pen = mk(['.kk..........kk.', 'ktnk...kkkk.ktnk', 'ktnk.kkwwwwkktnk', 'ktnkkwwkwwkwktnk', 'ktnttwwwmmwwtnnk', 'ktnkkWWWWWWkktnk', 'ktnk.knkknk.ktnk', 'ktnttttnnttttnnk', 'ktnkkkktnkkkktnk', '.kk....kk....kk.']);
+SPR.pet = { tuft: mk(['.kkkkkk.', 'kwwwwwwk', 'kwkwwkwk', 'kwwmmwwk', '.kWWWWk.', '..k..k..']), hoot: mk(['.k....k.', 'knkkkknk', 'knywwynk', 'knnkknnk', 'knNnnNnk', '.knNNnk.', '..kyyk..']) };
+SKILLS[0].s.splice(2, 0, ['chain', 'Chain Reaction', 'PERK: breaking something cracks its neighbours']); SKILLS[0].s.push(['moon', 'Night Harvest', 'PERK: at night, everything you gather is doubled']);
+SKILLS[1].s.splice(2, 0, ['overclock', 'Overclock', 'PERK: workshops get an Overclock button, triple speed for 15s']); SKILLS[1].s.push(['storm', 'Wisp Storm', 'PERK: during Blaze, wisps and delvers work 4x as fast']);
+SKILLS[2].s.splice(2, 0, ['dashstrike', 'Comet Dash', 'PERK: dash hits three times as hard and recharges on a kill']); SKILLS[2].s.push(['thorns', 'Wax Shell', 'PERK: when hit, you burst and hurt everything nearby']);
+SKILLS[3].s.splice(2, 0, ['jackpot', 'Jackpot', 'PERK: critical hits on trees and rocks shower Glow']); SKILLS[3].s.push(['emberheart', 'Ember Heart', 'PERK: Blaze lasts 5s longer and the meter never drains']);
+// ---------- trinkets ----------
+const TMODS = { dmg: ['Fierce', '% damage', 6, 14], pick: ['Sturdy', '% gathering power', 8, 18], speed: ['Fleet', '% speed', 4, 9], crit: ['Keen', '% crit chance', 3, 7], blaze: ['Smouldering', '% Blaze gain', 10, 25], glow: ['Gilded', '% Glow', 6, 14], xp: ['Wise', '% experience', 6, 14], magnet: ['Greedy', ' pickup reach', 14, 30], hp: ['Hearty', ' heart', 1, 1], dash: ['Quick', '% faster dash recharge', 10, 25], loot: ['Lucky', '% double loot', 4, 9], light: ['Bright', ' light reach', 8, 20] };
+const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble', 'Locket', 'Acorn', 'Key'], RARITY = ['Common', 'Rare', 'Epic'], RCOL = ['#c7d0d9', '#9be3e8', '#f2c14e'];
+const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
+function tk(stat) { // total bonus from equipped trinkets and meal buffs
+  let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
+  if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
+  return v;
+}
+function rollTrinket(tier) {
+  const r = Math.random(), rar = r < .07 * tier ? 2 : r < .2 + .12 * tier ? 1 : 0, keys = shuffle(Object.keys(TMODS)).slice(0, rar + 1);
+  return { n: TMODS[keys[0]][0] + ' ' + pick(TNOUN), r: rar, e: false, m: keys.map(k => [k, k === 'hp' ? 1 : Math.round(rint(TMODS[k][2], TMODS[k][3]) * (1 + rar * .25))]) };
+}
+const tSalv = t => [40, 120, 400][t.r];
+function giveTrinket(tier) {
+  const p = G.p, t = rollTrinket(tier); p.trinkets = p.trinkets || []; bump('trinkets');
+  if (p.trinkets.length >= 24) { addItem('glow', tSalv(t)); toast('tr' + t.r, 0, 'Trinket pouch full: ' + t.n + ' salvaged'); return; }
+  p.trinkets.push(t); toast('tr' + t.r, 0, RARITY[t.r] + ' trinket: ' + t.n + ' (see Bag)'); sfx('chest'); float(p.x, p.y - 28, t.n, RCOL[t.r]);
+}
+function m2Chest(map, e, t) { if (e.src === 'boss' || e.src === 'special' || e.final || (e.src === 'shrine' && Math.random() < .5) || (e.src === 'room' && Math.random() < .15)) giveTrinket(t); }
+function equipTrinket(i) { const p = G.p, t = p.trinkets[i]; if (!t) return; if (!t.e && p.trinkets.filter(x => x.e).length >= 3) { sfx('nope'); return; } t.e = !t.e; p.hp = Math.min(p.hp, maxHP()); sfx('tick'); }
+function salvTrinket(i) { const p = G.p, t = p.trinkets[i]; if (!t) return; p.trinkets.splice(i, 1); p.hp = Math.min(p.hp, maxHP()); addItem('glow', tSalv(t)); sfx('coin'); }
+const modText = t => t.m.map(([s, n]) => '+' + n + TMODS[s][1] + (s === 'hp' && n > 1 ? 's' : '')).join(', ');
+// ---------- companions: found, not bought ----------
+const PETS = {
+  mote: { n: 'Mote', d: 'Zaps monsters that come close.', how: 'Followed you out of a special dungeon.', need: 'Clear any special dungeon.', ok: () => dkCleared() >= 1 },
+  tuft: { n: 'Tuft', d: 'Pulls in drops from far away and finds the odd berry.', how: 'Was hiding in a buried cache.', need: 'Dig up 3 buried caches.', ok: () => st('digs') >= 3 },
+  hoot: { n: 'Hoot', d: 'Pecks at whatever you are gathering near.', how: 'Hatched from a fallen star.', need: 'Crack open a fallen star.', ok: () => st('stars') >= 1 }
+};
+function setPet(id) { G.p.pet = id === 'none' ? null : id; G.pet = null; sfx('tick'); }
+function tickPet(dt) {
+  const p = G.p, m = G.map, k = p.pet; if (!k) return;
+  const P = G.pet = G.pet || { x: p.x - 10, y: p.y, cd: 1, t: 0 }; P.t += dt; P.cd -= dt;
+  const gx = p.x - p.face * 13, gy = p.y - (k === 'tuft' ? 0 : 14), d = Math.hypot(gx - P.x, gy - P.y);
+  if (d > 220) { P.x = gx; P.y = gy; } else if (d > 2) { const s = Math.min(d, (40 + d * 3) * dt); P.x += (gx - P.x) / d * s; P.y += (gy - P.y) / d * s; }
+  if (k === 'mote' && P.cd <= 0) {
+    let best = null, bd = 74; for (const e of m.ents) if (e.t === 'mob' && !e.dead && MOBS[e.k].dmg) { const q = Math.hypot(e.x - P.x, e.y - P.y); if (q < bd) { bd = q; best = e; } }
+    if (best) { P.cd = 1.3; for (let i = 0; i <= 6; i++) G.fx.push({ x: P.x + (best.x - P.x) * i / 6, y: P.y + (best.y - 5 - P.y) * i / 6, vx: 0, vy: 0, life: .18, col: '#ffe9a6', g: 0, sz: 2 }); hitMob(m, best, wdmg() * .5); sfx('zap'); } else P.cd = .25;
+  } else if (k === 'tuft') {
+    for (const e of m.ents) if (e.t === 'drop' && e.age > .35) { const q = Math.hypot(p.x - e.x, p.y - e.y); if (q < 110 && q > 7) { e.vx = (p.x - e.x) / q * 170; e.vy = (p.y - 4 - e.y) / q * 170; } }
+    if (P.cd <= 0) { P.cd = 45; addItem(pick(['berry', 'fiber', 'berry']), 1, true); float(P.x, P.y - 10, '+1', '#8fd06a'); }
+  } else if (k === 'hoot' && P.cd <= 0) {
+    P.cd = .7; let best = null, bd = 56; const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS);
+    for (let j = ty - 3; j <= ty + 3; j++) for (let i = tx - 3; i <= tx + 3; i++) { const o = i < 0 || j < 0 || i >= m.w || j >= m.h ? null : m.occ[j * m.w + i]; if (o && o.t === 'node' && !o.dead && (NODES[o.k].tier || 0) <= p.gear.pick) { const q = Math.hypot(o.x - p.x, o.y - p.y); if (q < bd) { bd = q; best = o; } } }
+    if (best && (p.swing > -.6)) { best.hp -= Math.max(1, GEAR.pick.val[p.gear.pick] * .5); best.hitT = G.time; burst(best.x, best.y - 8, MATFX[MAT[best.k] || 's'][0], 3, 40); P.x = best.x + 6; P.y = best.y - 12; if (best.hp <= 0) breakNode(m, best); }
+  }
+}
+// ---------- perk skills ----------
+function m2NodeHit(e, pw, crit) {
+  const p = G.p, m = G.map;
+  if (crit && has('jackpot')) dropItem(m, 'glow', rint(3, 6) * (1 + (e.plot !== undefined && m === G.over ? G.plots[e.plot].ring : 1)), e.x, e.y - 6);
+  if (e.dead && has('chain')) for (let j = e.ty - 1; j <= e.ty + 1; j++) for (let i = e.tx - 1; i <= e.tx + 1; i++) { const o = i < 0 || j < 0 || i >= m.w || j >= m.h ? null : m.occ[j * m.w + i]; if (o && o.t === 'node' && !o.dead && (NODES[o.k].tier || 0) <= p.gear.pick) { o.hp -= pw; o.hitT = G.time; burst(o.x, o.y - 8, MATFX[MAT[o.k] || 's'][0], 4, 50); if (o.hp <= 0) breakNode(m, o); } }
+}
+function m2Hurt() {
+  if (!has('thorns')) return; const p = G.p, m = G.map; p.inv = 1.8;
+  for (const o of m.ents) if (o.t === 'mob' && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 44) hitMob(m, o, wdmg() * 1.5);
+  for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; G.fx.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 110, vy: Math.sin(a) * 80, life: .3, col: pick(['#f4ecd8', '#f2c14e']), g: 0, sz: 2 }); }
+}
+// ---------- building tiers, overclock, supply chains ----------
+const TIER_COST = [null, null, { brick: 10, gear: 4, ironbar: 6 }, { goldbar: 8, lens: 2, glowstone: 2 }];
+const tierable = b => WORKS[BUILD[b.k].kind] && b.k !== 'hearth';
+function upTier(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
+function overclock(b) { if (!has('overclock') || (b.ocd || 0) > G.time) { sfx('nope'); return; } b.oc = G.time + 15; b.ocd = G.time + 75; sfx('blaze'); burst(b.x, b.y - 10, ['#e58b3a', '#f2c14e'], 20, 80); }
+const buildSpeed = b => (1 + .4 * ((b.tier || 1) - 1)) * ((b.oc || 0) > G.time ? 3 : 1) * (blazing() && has('storm') && (b.k === 'wispnest' || b.k === 'delver') ? 4 : 1);
+function supply(k, to, depth) { // a standing order is short of k: ask another staffed, idle workshop to make it
+  for (const s of G.builds) {
+    if (s === to || s.q.length || !staffed(s.k)) continue; const rid = (BUILD[s.k].recipes || []).find(x => RECIPES[x].out[0] === k); if (!rid) continue;
+    const r = RECIPES[rid]; let ok = true; for (const j in r.in) if (count(j) < r.in[j] + 5) { ok = false; if (!depth) supply(j, s, 1); }
+    if (ok) { pay(r.in); s.q.push({ r: rid, n: 1, to: [to.x, to.y] }); bump('chains'); } return;
+  }
+}
+function haulFx(b, to) { (G.haul = G.haul || []).push({ x: b.x, y: b.y - 10, sx: b.x, sy: b.y - 10, tx: to[0], ty: to[1] - 10, t: 0 }); }
+function tickPen(b, dt, vis) { b.p += dt; if (b.p >= 40) { b.p = 0; const it = Math.random() < .55 ? 'wool' : 'milk'; addItem(it, 1, true); if (vis) float(b.x, b.y - 14, '+1 ' + ITEMS[it].n, '#8fd06a'); } }
+const cropsFor = b => [GARDEN_CROP[plotAt(b.tx, b.ty).biome], 'wheat', 'berry', 'fruit', 'glowcap'].filter((c, i, a) => a.indexOf(c) === i && (i < 2 || st('g_' + c) > 0));
+// ---------- meals ----------
+function m2Eat(id) { const b = ITEMS[id].buff; if (!b) return; (G.buffs = G.buffs || {})[b] = G.time + 180; bump('meals'); banner(BUFFS[b][0].toUpperCase(), ITEM_DESC[id]); sfx('level'); }
+// ---------- UI pieces ----------
+function m2BagHTML() {
+  const p = G.p, T = p.trinkets || [], eq = T.filter(t => t.e).length; let h = `<hr><b>Trinkets</b> <small>${eq}/3 worn. They drop from dungeon chests.</small>`;
+  if (!T.length) h += '<br><span class="dim">None yet.</span>';
+  T.forEach((t, i) => { h += `<div class="row" style="padding:3px 4px">${img('tr' + t.r)}<div class="g"><b style="color:${RCOL[t.r]}">${t.n}</b> <small>${RARITY[t.r]}</small><br><small>${modText(t)}</small></div><button data-act="teq:${i}" class="${t.e ? 'on' : ''}" ${!t.e && eq >= 3 ? 'disabled' : ''}>${t.e ? 'Worn' : 'Wear'}</button><button data-act="tsalv:${i}" data-tip="Salvage for ${tSalv(t)} Glow">${img('glow', 's')}${tSalv(t)}</button></div>`; });
+  h += '<hr><b>Companion</b><br>';
+  for (const id in PETS) { const d = PETS[id], have = (p.pets || {})[id]; h += have ? `<button data-act="pet:${id}" class="${p.pet === id ? 'on' : ''}" data-tip="${d.d} ${d.how}" style="margin:4px 6px 0 0">${d.n}</button>` : `<button disabled data-tip="${d.need}" style="margin:4px 6px 0 0">??? <small>${d.need}</small></button>`; }
+  if (p.pet) h += `<button data-act="pet:none" style="margin:4px 0 0 0">None</button><br><small>${PETS[p.pet].d}</small>`;
+  return h;
+}
+function m2BuildHTML(b) {
+  let h = ''; const d = BUILD[b.k];
+  if (d.kind === 'garden') h += '<p><b>Plant:</b> ' + cropsFor(b).map(c => `<button data-act="crop:${c}" class="${(b.crop || GARDEN_CROP[plotAt(b.tx, b.ty).biome]) === c ? 'on' : ''}" style="margin-right:6px">${img(c, 's')} ${ITEMS[c].n}</button>`).join('') + '</p>';
+  if (tierable(b)) { const t = b.tier || 1, c = TIER_COST[t + 1]; h += `<div class="row"><div class="g"><b>Tier ${t}</b>${c ? ' &rarr; <b style="color:var(--gold)">Tier ' + (t + 1) + '</b> <small>+40% speed' + (b.k === 'wispnest' ? ', +1 wisp' : b.k === 'garden' ? ', +1 per harvest' : '') + '</small><br>' + costHTML(c) : ' <small>(highest)</small>'}</div>${c ? `<button data-act="tier" ${canAfford(c) ? '' : 'disabled'}>Upgrade</button>` : ''}</div>`; }
+  if (has('overclock') && WORKS[d.kind]) { const left = Math.ceil((b.ocd || 0) - G.time); h += `<p><button data-act="oc" ${left > 0 ? 'disabled' : ''}>Overclock${(b.oc || 0) > G.time ? ' (running)' : left > 0 ? ' (' + left + 's)' : ''}</button> <small>Triple speed for 15s.</small></p>`; }
+  return h;
+}
+// ---------- per-frame + drawing ----------
+function tickM2(dt) {
+  const p = G.p; G.m2T = (G.m2T || 0) - dt;
+  if (G.m2T <= 0) { G.m2T = 1; p.pets = p.pets || {}; for (const id in PETS) if (!p.pets[id] && PETS[id].ok()) { p.pets[id] = 1; bump('pets'); if (!p.pet) p.pet = id; banner(PETS[id].n.toUpperCase() + ' JOINS YOU', PETS[id].how + ' ' + PETS[id].d); sfx('level'); } $('buffs').textContent = Object.keys(G.buffs || {}).filter(b => G.buffs[b] > G.time).map(b => BUFFS[b][0] + ' ' + Math.ceil((G.buffs[b] - G.time) / 60) + 'm').join(' · '); }
+  tickPet(dt);
+  if (G.haul && G.haul.length) { for (const h of G.haul) { h.t += dt / 1.2; h.x = h.sx + (h.tx - h.sx) * h.t; h.y = h.sy + (h.ty - h.sy) * h.t - Math.sin(h.t * Math.PI) * 14; if (Math.random() < .5) G.fx.push({ x: h.x, y: h.y, vx: 0, vy: 4, life: .3, col: '#9be3e8', g: 0, sz: 1 }); } G.haul = G.haul.filter(h => h.t < 1); }
+}
+function drawM2(ox, oy, t) {
+  if (G.map === G.over) {
+    for (const b of G.builds) { const n = (b.tier || 1) - 1, x = Math.round(b.x - ox), y = Math.round(b.y - oy); if (x < -20 || y < -20 || x > VW + 20 || y > VH + 40) continue; for (let i = 0; i < n; i++) { X.fillStyle = '#1a1423'; X.fillRect(x - n * 2 + i * 5 - 1, y + 3, 4, 4); X.fillStyle = '#f2c14e'; X.fillRect(x - n * 2 + i * 5, y + 4, 2, 2); } if ((b.oc || 0) > G.time && Math.random() < .5) G.fx.push({ x: b.x + rnd(-6, 6), y: b.y - rnd(4, 16), vx: 0, vy: -20, life: .4, col: '#e58b3a', g: 0, sz: 2 }); }
+    for (const h of G.haul || []) { const x = Math.round(h.x - ox), y = Math.round(h.y - oy); X.fillStyle = '#4fb3bf'; X.fillRect(x - 2, y - 1, 5, 3); X.fillRect(x - 1, y - 2, 3, 5); X.fillStyle = '#ffffff'; X.fillRect(x, y, 1, 1); }
+  }
+  const P = G.pet, k = G.p.pet; if (!P || !k) return; const x = Math.round(P.x - ox), y = Math.round(P.y - oy + Math.sin(t * 5) * (k === 'tuft' ? .5 : 2));
+  if (k === 'mote') { X.fillStyle = '#e58b3a'; X.fillRect(x - 2, y - 1, 5, 3); X.fillRect(x - 1, y - 2, 3, 5); X.fillStyle = '#ffe9a6'; X.fillRect(x - 1, y - 1, 3, 3); X.fillStyle = '#ffffff'; X.fillRect(x, y, 1, 1); if (Math.random() < .3) G.fx.push({ x: P.x, y: P.y, vx: rnd(-4, 4), vy: 6, life: .4, col: '#f2c14e', g: 0, sz: 1 }); }
+  else { let s = SPR.pet[k]; if (G.p.face < 0) s = flip(s); if (k === 'tuft') X.drawImage(SPR.shadow[0], x - 4, y - 2); X.drawImage(s, x - 4, y - s.height + 1); }
+}
+FEATS.push(['trink', 'Magpie', 'Find 5 trinkets', () => [st('trinkets'), 5], 200], ['pets', 'Good Company', 'Find all 3 companions', () => [st('pets'), 3], 600, 1], ['tier3', 'Master Builder', 'Raise a building to tier 3', () => [st('tier3'), 1], 500, 1], ['meals', 'Well Fed', 'Eat 10 cooked meals', () => [st('meals'), 10], 200], ['chain', 'Assembly Line', 'Have workshops supply each other 20 times', () => [st('chains'), 20], 300]);
+
 // ---- 60-ui.js
 // DOM interface: HUD, panels, toasts.
 const costHTML = (cost, mult = 1) => Object.keys(cost).map(k => `<span class="cost ${count(k) < cost[k] * mult ? 'no' : ''}" data-tip="${ITEMS[k].n} (have ${count(k)})">${img(k, 's')}${cost[k] * mult}</span>`).join('');
@@ -2189,13 +2329,14 @@ const UI = {
         h += `<hr><div class="row">${img(this.sel, 'b')}<div class="g"><b>${it.n}</b> x${n}<br><small>${ITEM_DESC[this.sel] || 'A useful material.'}</small><br><span class="cost">${img('glow', 's')}${it.p} each</span></div>
         ${it.heal ? `<button data-act="eat:${this.sel}">Eat</button>` : ''}<button data-act="sell:${this.sel}:1">Sell 1</button><button data-act="sell:${this.sel}:10">Sell 10</button><button data-act="sell:${this.sel}:${n}">Sell all</button></div>`;
       }
+      h += m2BagHTML();
       h += `<hr><b>Gear</b><br>` + Object.keys(GEAR).map(g => `<span class="cost" data-tip="${GEAR[g].d}">${img(g === 'vessel' ? 'heart' : g, 's')} ${GEAR[g].n[p.gear[g]]}</span>`).join('');
       const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join('');
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
       h += '<div class="sk">' + SKILLS.map(b => `<div><h3 style="color:${b.c}">${b.n}</h3>` + b.s.map((s, i) => {
         const own = p.skills[s[0]], avail = !own && (i === 0 || p.skills[b.s[i - 1][0]]);
-        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[1]}<small>${s[2]}</small></button>`;
+        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[2].startsWith('PERK') ? '<span style="color:var(--gold)">&#9733;</span> ' : ''}${s[1]}<small>${s[2].replace('PERK: ', '')}</small></button>`;
       }).join('') + '</div>').join('') + '</div><p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
@@ -2218,6 +2359,7 @@ const UI = {
           h += `<div class="row">${img(g === 'vessel' ? 'heart' : g, 'b')}<div class="g"><b>${G2.n[lv]}</b>${c ? ` &rarr; <b style="color:var(--gold)">${G2.n[lv + 1]}</b>` : ' <small>(best)</small>'}<br><small>${G2.d}</small><br>${c ? costHTML(c) : ''}</div>${c ? `<button data-act="up:${g}" ${canAfford(c) ? '' : 'disabled'}>Upgrade</button>` : ''}</div>`;
         }
       }
+      h += m2BuildHTML(b);
       if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
     } else if (k === 'npc') {
@@ -2276,6 +2418,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
+    case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;

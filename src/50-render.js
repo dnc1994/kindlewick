@@ -65,7 +65,7 @@ function drawEnt(e, ox, oy, t) {
     if (e.k === 'hearth') drawFlame(X, sx, sy - 2, 3, t);
     else if (e.k === 'kiln' && e.q.length) { X.fillStyle = '#e58b3a'; X.fillRect(sx - 1, sy - 3, 5, 3); drawFlame(X, sx + 1, sy, 1, t, 3); }
     else if (e.k === 'garden') {
-      const st = Math.min(3, Math.floor(e.p / 45 * 4)), crop = GARDEN_CROP[plotAt(e.tx, e.ty).biome], cc = crop === 'berry' ? '#d0483f' : crop === 'fruit' ? '#e79ac0' : '#9be3e8';
+      const st = Math.min(3, Math.floor(e.p / 45 * 4)), crop = e.crop || GARDEN_CROP[plotAt(e.tx, e.ty).biome], cc = crop === 'wheat' ? '#f2c14e' : crop === 'berry' ? '#d0483f' : crop === 'fruit' ? '#e79ac0' : '#9be3e8';
       for (let i = 0; i < 4; i++) { const gx = sx - 6 + i * 4, gy = sy - 2; if (st > 0) { X.fillStyle = '#7fb860'; X.fillRect(gx, gy - st, 1, st + 1); X.fillRect(gx + 1, gy - st + 1, 1, 1); } if (st === 3) { X.fillStyle = cc; X.fillRect(gx - 1, gy - 3, 2, 2); } }
     } else if (e.k === 'delver') { const a = Math.floor(t * 4) % 2; X.fillStyle = '#c7d0d9'; X.fillRect(sx - 1, sy - 3 + a, 2, 3); }
     if (e.q.length) { const r = RECIPES[e.q[0].r]; X.fillStyle = '#1a1423'; const bh = Math.max(h, 16); X.fillRect(sx - 7, sy - bh - 3, 14, 3); X.fillStyle = '#e58b3a'; X.fillRect(sx - 6, sy - bh - 2, Math.round(12 * clamp(e.p / r.t, 0, 1)), 1); }
@@ -137,7 +137,7 @@ function render(dt) {
     X.fillStyle = '#4fb3bf'; X.fillRect(wx - 2, wy - 1, 5, 3); X.fillRect(wx - 1, wy - 2, 3, 5); X.fillStyle = '#9be3e8'; X.fillRect(wx - 1, wy - 1, 3, 3); X.fillStyle = '#fff'; X.fillRect(wx, wy, 1, 1);
     if (Math.random() < .2) G.fx.push({ x: w.x, y: w.y, vx: rnd(-5, 5), vy: rnd(2, 8), life: .5, col: '#9be3e8', g: 0, sz: 1 });
   }
-  drawMapOver(ox, oy, t);
+  drawMapOver(ox, oy, t); drawM2(ox, oy, t);
   // target brackets
   const tg = p.target;
   if (tg && !tg.dead && !G.placing) {
@@ -158,7 +158,7 @@ function render(dt) {
     LX.globalCompositeOperation = 'source-over'; LX.clearRect(0, 0, VW, VH); LX.fillStyle = over ? `rgba(14,10,46,${dk})` : `rgba(6,4,14,${dk})`; LX.fillRect(0, 0, VW, VH);
     LX.globalCompositeOperation = 'destination-out';
     const L = (x, y, r) => { const s = lightSpr(r); LX.drawImage(s, Math.round(x - ox - s.width / 2), Math.round(y - oy - s.height / 2)); };
-    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0));
+    L(p.x, p.y - 8, GEAR.lantern.val[p.gear.lantern] + (over ? 0 : 8) + (blazing() ? 24 : 0) + (st('w_spire') ? 28 : 0) + (m.light || 0) + tk('light'));
     for (let i = 0; i < lava.length; i += 2) L(lava[i] * TS + 8, lava[i + 1] * TS + 8, 24);
     for (const e of list) {
       if (e.t === 'build') { const r = BUILD[e.k].light; if (r) L(e.x, e.y - 8, r); if (e.k === 'wispnest') for (const w of e.wisps) L(w.x, w.y, 24); }

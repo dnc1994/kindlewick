@@ -58,7 +58,7 @@ ICON.bow = mk('..kkkk../.knnnwk./knk..wk./kn..wk../kn.wk.../knwk..../.kk.....');
 const owns = w => w === 'blade' || !!(G.p.weapons || {})[w];
 const curW = () => G.p.weapon || 'blade';
 const ranged = () => curW() === 'bow' || curW() === 'wand';
-const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1);
+const wdmg = () => GEAR.blade.val[G.p.gear.blade] * (has('sharp') ? 1.3 : 1) * (G.p.relics.crown ? 1.3 : 1) * (1 + tk('dmg') / 100);
 function setWeapon(w) { if (!owns(w)) return; G.p.weapon = w; sfx('tick'); UI.dirty = true; }
 function cycleWeapon() { const l = Object.keys(WEAPONS).filter(owns); setWeapon(l[(l.indexOf(curW()) + 1) % l.length]); if (l.length < 2) toast('blade', 0, 'Make more weapons at a Workbench.'); }
 function buyWeapon(w) { const c = WEAPONS[w].cost; if (owns(w) || !canAfford(c)) { sfx('nope'); return; } pay(c); (G.p.weapons = G.p.weapons || {})[w] = 1; G.p.weapon = w; bump('weapons'); sfx('level'); banner(WEAPONS[w].n.toUpperCase(), WEAPONS[w].d + ' Q to switch'); }

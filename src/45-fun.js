@@ -7,9 +7,10 @@ const blazing = () => G.blazeT > 0;
 function addBlaze(n) {
   if (blazing() || G.offline) return;
   if (G.auto && G.idleT > 1) n *= .4;
+  n *= 1 + tk('blaze') / 100;
   G.blaze = Math.min(100, (G.blaze || 0) + n); G.blazeIdle = 0;
   if (G.blaze >= 100) {
-    const p = G.p; G.blazeT = 10; bump('blazes'); banner('BLAZE!', 'Double loot &middot; double speed'); sfx('blaze'); G.shake = .3;
+    const p = G.p; G.blazeT = has('emberheart') ? 15 : 10; bump('blazes'); banner('BLAZE!', 'Double loot &middot; double speed'); sfx('blaze'); G.shake = .3;
     burst(p.x, p.y - 8, ['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f'], 50, 130);
     if (st('blazes') === 1) toast('xp', 0, 'Blaze! Gathering and fighting fills the meter. Use it well.');
   }
@@ -19,14 +20,14 @@ function tryDash(ix, iy) {
   const p = G.p; if (p.dashCd > 0 || G.placing) return;
   let dx = ix, dy = iy;
   if (!dx && !dy) { if (G.time - INP.mouseT < 2) { dx = INP.wx - p.x; dy = INP.wy - (p.y - 5); } else dx = p.face; }
-  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65; p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
+  const l = Math.hypot(dx, dy) || 1; p.dx = dx / l; p.dy = dy / l; p.dashT = .16; p.hop = canHop(p); p.dashCd = .65 * (1 - Math.min(60, tk('dash')) / 100); p.dashId = (p.dashId || 0) + 1; p.inv = Math.max(p.inv, .32);
   if (Math.abs(p.dx) > .2) p.face = p.dx > 0 ? 1 : -1; sfx('dash');
 }
 function dashFx(m) {
   const p = G.p;
   for (let i = 0; i < 2; i++) G.fx.push({ x: p.x + rnd(-3, 3), y: p.y - rnd(2, 12), vx: -p.dx * 20, vy: -p.dy * 20, life: .3, col: pick(['#f4ecd8', '#f2c14e', '#e58b3a']), g: 0, sz: 2 });
-  const dmg = GEAR.blade.val[p.gear.blade] * (has('sharp') ? 1.3 : 1) * (p.relics.crown ? 1.3 : 1);
-  for (const o of m.ents) if (o.t === 'mob' && !o.dead && o.dashId !== p.dashId && Math.hypot(o.x - p.x, o.y - p.y) < (o.elite || o.boss ? 18 : 12)) { o.dashId = p.dashId; hitMob(m, o, dmg); bump('dashHits'); addBlaze(3); }
+  const dmg = wdmg() * (has('dashstrike') ? 3 : 1);
+  for (const o of m.ents) if (o.t === 'mob' && !o.dead && o.dashId !== p.dashId && Math.hypot(o.x - p.x, o.y - p.y) < (o.elite || o.boss ? 18 : 12)) { o.dashId = p.dashId; hitMob(m, o, dmg); if (o.dead && has('dashstrike')) p.dashCd = 0; bump('dashHits'); addBlaze(3); }
 }
 function fleeAI(e, dt, dx, dy, ds) {
   const s = MOBS[e.k].spd; e.pan = (e.pan || 0) - dt;
@@ -73,7 +74,7 @@ function tickFun(dt) {
   if (blazing()) {
     G.blazeT -= dt; G.blaze = Math.max(0, G.blazeT * 10);
     if (Math.random() < dt * 30) G.fx.push({ x: p.x + rnd(-4, 4), y: p.y - rnd(0, 12), vx: rnd(-8, 8), vy: rnd(-40, -15), life: rnd(.3, .6), col: pick(['#f2c14e', '#e58b3a', '#ffe9a6', '#d0483f']), g: 0, sz: Math.random() < .4 ? 2 : 1 });
-  } else { G.blazeIdle = (G.blazeIdle || 0) + dt; if (G.blazeIdle > 4 && G.blaze > 0) G.blaze = Math.max(0, G.blaze - dt * 6); }
+  } else { G.blazeIdle = (G.blazeIdle || 0) + dt; if (G.blazeIdle > 4 && G.blaze > 0 && !has('emberheart')) G.blaze = Math.max(0, G.blaze - dt * 6); }
   if (AU.lp) AU.lp.frequency.value = blazing() ? 5200 : 1500;
   G.pcT = (G.pcT || 0) - dt; if (G.pcT <= 0) G.pc = 0;
   G.stars = G.stars || [];

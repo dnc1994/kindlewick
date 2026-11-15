@@ -28,13 +28,14 @@ const UI = {
         h += `<hr><div class="row">${img(this.sel, 'b')}<div class="g"><b>${it.n}</b> x${n}<br><small>${ITEM_DESC[this.sel] || 'A useful material.'}</small><br><span class="cost">${img('glow', 's')}${it.p} each</span></div>
         ${it.heal ? `<button data-act="eat:${this.sel}">Eat</button>` : ''}<button data-act="sell:${this.sel}:1">Sell 1</button><button data-act="sell:${this.sel}:10">Sell 10</button><button data-act="sell:${this.sel}:${n}">Sell all</button></div>`;
       }
+      h += m2BagHTML();
       h += `<hr><b>Gear</b><br>` + Object.keys(GEAR).map(g => `<span class="cost" data-tip="${GEAR[g].d}">${img(g === 'vessel' ? 'heart' : g, 's')} ${GEAR[g].n[p.gear[g]]}</span>`).join('');
       const rl = Object.keys(p.relics); if (rl.length) h += `<hr><b>Relics</b><br>` + rl.map(r => `<span class="cost" data-tip="${RELICS[r].d}">${img('relic', 's')} ${RELICS[r].n}</span>`).join('');
     } else if (k === 'skills') {
       title = `Skills <small style="font-size:16px;color:var(--cyan)">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</small>`;
       h += '<div class="sk">' + SKILLS.map(b => `<div><h3 style="color:${b.c}">${b.n}</h3>` + b.s.map((s, i) => {
         const own = p.skills[s[0]], avail = !own && (i === 0 || p.skills[b.s[i - 1][0]]);
-        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[1]}<small>${s[2]}</small></button>`;
+        return `<button class="skn ${own ? 'own' : avail ? '' : 'lock'}" data-act="learn:${s[0]}" ${avail && p.sp > 0 ? '' : own ? '' : 'disabled'}>${s[2].startsWith('PERK') ? '<span style="color:var(--gold)">&#9733;</span> ' : ''}${s[1]}<small>${s[2].replace('PERK: ', '')}</small></button>`;
       }).join('') + '</div>').join('') + '</div><p class="dim">Each skill needs the one above it. Level up or solve shrines for points.</p>';
     } else if (k === 'building') {
       const b = this.arg, d = BUILD[b.k], plot = plotAt(b.tx, b.ty); title = d.n;
@@ -57,6 +58,7 @@ const UI = {
           h += `<div class="row">${img(g === 'vessel' ? 'heart' : g, 'b')}<div class="g"><b>${G2.n[lv]}</b>${c ? ` &rarr; <b style="color:var(--gold)">${G2.n[lv + 1]}</b>` : ' <small>(best)</small>'}<br><small>${G2.d}</small><br>${c ? costHTML(c) : ''}</div>${c ? `<button data-act="up:${g}" ${canAfford(c) ? '' : 'disabled'}>Upgrade</button>` : ''}</div>`;
         }
       }
+      h += m2BuildHTML(b);
       if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
     } else if (k === 'npc') {
@@ -115,6 +117,7 @@ function act(a) {
     case 'sel': UI.sel = x; break;
     case 'eat': eat(x); break; case 'sell': sell(x, +y); break; case 'learn': learn(x); break;
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
+    case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'tab': UI.tab = x; break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
