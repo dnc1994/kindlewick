@@ -110,6 +110,7 @@ const HOWTO = [
   ['Light the land', 'The dark around you is the Gloom. Earn <b>Glow</b>, then click a dark plot next to your land to <b>kindle</b> it. New land brings new resources, villagers, shrines and doors.'],
   ['Build', '<b>B</b> opens the build menu. Workbenches, kilns and gardens turn what you gather into what you need. Buildings in lamplight work faster.'],
   ['Night', 'After dark the Gloom comes for whatever is not in the light. Stay near the <b>Hearth</b> or a <b>Lamp Post</b> and nothing will touch you. Every third night a Gloom tide ignores the light.'],
+  ['Hearts', 'Hearts mend only by the Hearth, or when you eat (<b>F</b>). Berries will do at first; cooked meals do far more. Pack food before you go far.'],
   ['Doors', 'Every door leads to a place with its own rules: one is about fire, one about digging, one about not being seen. Falling in one costs half of what you found on that visit, nothing more.'],
   ['Good to know', '<b>Esc</b> pauses. <b>H</b> is your journal, <b>I</b> your bag, <b>K</b> your skills, <b>T</b> gathers on its own. The game saves by itself; the title screen can copy your save out.']];
 function showHow() { $('howtxt').innerHTML = HOWTO.map(([a, b]) => `<p><b>${a}.</b> ${b}</p>`).join(''); $('howto').style.display = 'flex'; if (G && G.p && !G.paused) { G.paused = true; G.howP = 1; INP.k = {}; INP.down = false; } }

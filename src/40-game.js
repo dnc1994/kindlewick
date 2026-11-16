@@ -48,6 +48,7 @@ function breakNode(map, e, byWisp) {
 }
 function hurt(n, fx, fy) {
   const p = G.p; if (p.inv > 0) return; if (G.map.course && p.y < G.map.course) { throwBack(G.map); return; }
+  if (!st('hintHeart') && G.map === G.over) { bump('hintHeart'); toast('tome', 0, 'Hearts only mend by the Hearth, or with food (F eats). Pack something before you go far.'); }
   p.hp -= n; p.inv = .9; p.regen = 0; G.shake = .25; sfx('hurt'); m2Hurt();
   const d = Math.hypot(p.x - fx, p.y - fy) || 1; p.kx = (p.x - fx) / d * 120; p.ky = (p.y - fy) / d * 120;
   burst(p.x, p.y - 6, ['#d0483f', '#f4ecd8'], 8, 60); UI.dirty = true;
@@ -155,6 +156,7 @@ function doAction(e) {
   const p = G.p, m = G.map, fresh = INP.pressed;
   if (e.x !== p.x) p.face = e.x > p.x ? 1 : -1;
   if (e.t === 'dirt') { digHit(e); return; }
+  if (e.t === 'wonder' && G.trial && G.trial.e === e && G.trial.kind === 'stoke') { stokeForge(e); return; }
   if (e.t === 'node') {
     const d = NODES[e.k]; p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'pick'; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
     if ((d.tier || 0) > p.gear.pick) { if (G.time - (e.warn || -9) > 1.2) { e.warn = G.time; float(e.x, e.y - 20, 'NEEDS ' + TIER_NAME[d.tier] + ' PICK', '#e0584e'); sfx('nope'); } return; }
@@ -245,11 +247,12 @@ function updatePlayer(dt) {
     else if (p.cd <= 0) { if (curW() === 'bow' && !auto) shootAt(null); else { p.swing = .2; p.cd = .3; p.tool = curW() === 'blade' ? 'pick' : curW(); p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); } }
   }
   p.regen += dt; const rt = (has('wind') ? 5 : 9) * (p.relics.root ? .7 : 1);
-  if (m.kind !== 'dun' && !G.trial && p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
+  if (m.kind !== 'dun' && !G.trial && inHearthLight() && p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
 }
 function shoot(e, dx, dy, spd, dmg, col) { G.map.ents.push({ t: 'proj', x: e.x, y: e.y - 5, vx: dx * spd, vy: dy * spd, dmg, col: col || '#b58ad6', life: 3 }); }
 function updateMob(e, dt, m) {
   if (e.stun > 0) { e.stun -= dt; e.hit = .05; return; }
+  if (e.ctl) { e.ctl(e, dt, m); return; }
   if (e.pat) { patrolStep(e, dt, m); return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
@@ -407,6 +410,7 @@ function place(k, tx, ty) {
 }
 function packUp(b) { const d = BUILD[b.k]; if (d.fixed) return; while (b.q.length) unqueue(b, 0); for (const w of b.wisps) if (w.tg) w.tg.claim = null; refund(d.cost); kill(G.over, b); G.builds.splice(G.builds.indexOf(b), 1); sfx('tick'); UI.close(); }
 function buyPlot(pl) {
+  if (pl.ring >= 3 && st('wonders') < outerNeed()) { toast('tome', 0, 'The outer lands will not kindle until ' + outerNeed() + ' wonders are awake (' + st('wonders') + ' so far).'); sfx('nope'); return; }
   const c = plotCost(), x = (pl.px * PLOT + 6) * TS, y = (pl.py * PLOT + 6) * TS;
   if (G.glow < c) { float(INP.wx, INP.wy - 8, 'NEED ' + c + ' GLOW', '#e0584e'); sfx('nope'); return; }
   G.glow -= c; kindle(pl); sfx('kindle'); G.shake = .3; UI.dirty = true;

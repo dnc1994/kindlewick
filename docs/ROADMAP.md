@@ -8,6 +8,20 @@ Balance is not a track: it cuts across everything and is logged in `docs/BALANCE
 (owner) marks items raised by the owner; (carried) marks gaps already known at 1.0.
 
 ## 1. Deepen the game
+**Built on `next` and waiting for one consolidated playtest** (2026-11-15; scripted checks only):
+- Bosses: eight different fights, plus the Proving Ground to reach them.
+- Hearts and food: hearts mend only in the Hearth's light, or by eating. Death is as cheap as before.
+- Wonders, harder and all different: the Elderbough must be protected from monsters that go for the tree, the
+  Frostspire's braziers must be kept lit against wraiths, the Colossus has a guardian to duel, the Forge must be
+  hammered hot while you are attacked, Mother Lily's petals must be gathered against a clock.
+- Wonders gate progress: the outer ring of land needs two wonders awake; building tier 2 needs one and tier 3
+  needs three.
+- Slower progression: land costs more (see `docs/BALANCE.md`).
+- Villagers: after the first favour each has two more steps of different kinds (build, fight, fish, explore,
+  trade, give) and a named keepsake with a permanent bonus at the end.
+
+Everything below is the original list; the items above are first versions of the matching entries, not the last word.
+
 **Slower progression, more to do on the way** (owner)
 - Progress is too fast for the systems to be needed. Slow it down and fill the time with the content below, so
   that cooking, farming and the other side systems become useful instead of optional.

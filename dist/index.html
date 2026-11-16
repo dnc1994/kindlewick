@@ -804,6 +804,7 @@ function breakNode(map, e, byWisp) {
 }
 function hurt(n, fx, fy) {
   const p = G.p; if (p.inv > 0) return; if (G.map.course && p.y < G.map.course) { throwBack(G.map); return; }
+  if (!st('hintHeart') && G.map === G.over) { bump('hintHeart'); toast('tome', 0, 'Hearts only mend by the Hearth, or with food (F eats). Pack something before you go far.'); }
   p.hp -= n; p.inv = .9; p.regen = 0; G.shake = .25; sfx('hurt'); m2Hurt();
   const d = Math.hypot(p.x - fx, p.y - fy) || 1; p.kx = (p.x - fx) / d * 120; p.ky = (p.y - fy) / d * 120;
   burst(p.x, p.y - 6, ['#d0483f', '#f4ecd8'], 8, 60); UI.dirty = true;
@@ -911,6 +912,7 @@ function doAction(e) {
   const p = G.p, m = G.map, fresh = INP.pressed;
   if (e.x !== p.x) p.face = e.x > p.x ? 1 : -1;
   if (e.t === 'dirt') { digHit(e); return; }
+  if (e.t === 'wonder' && G.trial && G.trial.e === e && G.trial.kind === 'stoke') { stokeForge(e); return; }
   if (e.t === 'node') {
     const d = NODES[e.k]; p.swing = .2; p.cd = blazing() ? .16 : .3; p.tool = 'pick'; p.sa = Math.atan2(e.y - 6 - (p.y - 5), e.x - p.x);
     if ((d.tier || 0) > p.gear.pick) { if (G.time - (e.warn || -9) > 1.2) { e.warn = G.time; float(e.x, e.y - 20, 'NEEDS ' + TIER_NAME[d.tier] + ' PICK', '#e0584e'); sfx('nope'); } return; }
@@ -1001,11 +1003,12 @@ function updatePlayer(dt) {
     else if (p.cd <= 0) { if (curW() === 'bow' && !auto) shootAt(null); else { p.swing = .2; p.cd = .3; p.tool = curW() === 'blade' ? 'pick' : curW(); p.sa = p.face > 0 ? 0 : Math.PI; sfx('swing'); } }
   }
   p.regen += dt; const rt = (has('wind') ? 5 : 9) * (p.relics.root ? .7 : 1);
-  if (m.kind !== 'dun' && !G.trial && p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
+  if (m.kind !== 'dun' && !G.trial && inHearthLight() && p.regen > rt && p.hp < maxHP()) { p.hp++; p.regen -= 2.5; UI.dirty = true; }
 }
 function shoot(e, dx, dy, spd, dmg, col) { G.map.ents.push({ t: 'proj', x: e.x, y: e.y - 5, vx: dx * spd, vy: dy * spd, dmg, col: col || '#b58ad6', life: 3 }); }
 function updateMob(e, dt, m) {
   if (e.stun > 0) { e.stun -= dt; e.hit = .05; return; }
+  if (e.ctl) { e.ctl(e, dt, m); return; }
   if (e.pat) { patrolStep(e, dt, m); return; }
   const d = MOBS[e.k], p = G.p; e.tm += dt; e.hit -= dt;
   const dx = p.x - e.x, dy = p.y - e.y, ds = Math.hypot(dx, dy) || 1; let vx = 0, vy = 0;
@@ -1163,6 +1166,7 @@ function place(k, tx, ty) {
 }
 function packUp(b) { const d = BUILD[b.k]; if (d.fixed) return; while (b.q.length) unqueue(b, 0); for (const w of b.wisps) if (w.tg) w.tg.claim = null; refund(d.cost); kill(G.over, b); G.builds.splice(G.builds.indexOf(b), 1); sfx('tick'); UI.close(); }
 function buyPlot(pl) {
+  if (pl.ring >= 3 && st('wonders') < outerNeed()) { toast('tome', 0, 'The outer lands will not kindle until ' + outerNeed() + ' wonders are awake (' + st('wonders') + ' so far).'); sfx('nope'); return; }
   const c = plotCost(), x = (pl.px * PLOT + 6) * TS, y = (pl.py * PLOT + 6) * TS;
   if (G.glow < c) { float(INP.wx, INP.wy - 8, 'NEED ' + c + ' GLOW', '#e0584e'); sfx('nope'); return; }
   G.glow -= c; kindle(pl); sfx('kindle'); G.shake = .3; UI.dirty = true;
@@ -2138,7 +2142,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  v += rankBonus(stat) + boonBonus(stat) + m3Bonus(stat);
+  v += rankBonus(stat) + boonBonus(stat) + m3Bonus(stat) + keepBonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -2194,7 +2198,7 @@ function m2Hurt() {
 // ---------- building tiers, overclock, supply chains ----------
 const TIER_COST = [null, null, { brick: 10, gear: 4, cloth: 4 }, { goldbar: 8, lens: 2, glowstone: 2, bread: 6 }];
 const tierable = b => WORKS[BUILD[b.k].kind] && b.k !== 'hearth';
-function upTier(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
+function upTier0(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
 function overclock(b) { if (!has('overclock') || (b.ocd || 0) > G.time) { sfx('nope'); return; } b.oc = G.time + 15; b.ocd = G.time + 75; sfx('blaze'); burst(b.x, b.y - 10, ['#e58b3a', '#f2c14e'], 20, 80); }
 const buildSpeed = b => (1 + .4 * ((b.tier || 1) - 1)) * ((b.oc || 0) > G.time ? 3 : 1) * (blazing() && has('storm') && (b.k === 'wispnest' || b.k === 'delver') ? 4 : 1) * ((G.festT || 0) > G.time ? 2 : 1);
 function supply(k, to, depth) { // a standing order is short of k: ask another staffed, idle workshop to make it
@@ -3212,7 +3216,9 @@ function questHTML() {
   if (G.tide) L.push('<div><b style="color:#e0584e">Gloom tide</b><small>Hold until dawn</small></div>');
   if (st('tideChest') > 0) L.push('<div><b style="color:#9be3e8">Tide chest</b><small>Washed up beside the Hearth. Go and open it.</small></div>');
   if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
-  let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
+  if (st('wonders') < outerNeed() && st('plots') >= 6) L.push(`<div><b style="color:#f2c14e">The outer lands</b> <span class="dim">${st('wonders')}/${outerNeed()}</span><small>They will not kindle until that many wonders are awake.</small></div>`);
+  let n = 0; for (const id in FOLK) { const s = n < 3 && vqStep(id); if (s) { const [c, q] = vqProg(id, s); n++; L.push(`<div><b style="color:${c >= q ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n}</b> <span class="dim">${Math.min(c, q)}/${q}</span><small>${s[3]}</small></div>`); } }
+  for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
   return L.join('');
 }
 // ---------- overworld shrines that replace the push-stone ones: catch the wisp, the night bloom, the cold ring ----------
@@ -3333,7 +3339,7 @@ const UI = {
       if (b.k === 'hearth' && awake().length) h += `<hr><b>Travel to</b><br><div style="margin-top:6px">${travelHTML('hearth')}</div>`;
       if (!d.fixed) h += `<p style="text-align:right"><button data-act="pack">Pack up (full refund)</button></p>`;
     } else if (k === 'npc') {
-      const f = FOLK[this.arg.id]; title = `${f.n} <small style="font-size:16px;color:var(--dim)">${f.role}</small>`; h += npcHTML(this.arg);
+      const f = FOLK[this.arg.id]; title = `${f.n} <small style="font-size:16px;color:var(--dim)">${f.role}</small>`; h += npcHTML(this.arg) + vqHTML(this.arg.id);
     } else if (k === 'wonder') {
       title = WONDERS[this.arg.id].n; h += wonderHTML(this.arg);
     } else if (k === 'help') {
@@ -3391,7 +3397,7 @@ function act(a) {
     case 'q': queue(UI.arg, x, +y); break; case 'unq': unqueue(UI.arg, +x); break; case 'up': upgrade(x); break; case 'pack': packUp(UI.arg); break;
     case 'teq': equipTrinket(+x); break; case 'tsalv': salvTrinket(+x); break; case 'pet': setPet(x); break; case 'tier': upTier(UI.arg); break; case 'crop': UI.arg.crop = x; UI.arg.p = 0; sfx('tick'); break; case 'oc': overclock(UI.arg); break;
     case 'wup': upWeapon(x); break; case 'mast': mastery(x); break;
-    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'rush': rushStart(x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
+    case 'tab': UI.tab = x; break; case 'btab': UI.btab = x; break; case 'gtab': UI.gtab = x; break; case 'mdon': if (museumGive(x)) sfx('level'); break; case 'mdonall': museumAll(); break; case 'tbuy': traderBuy(+x); break; case 'rush': rushStart(x); break; case 'vq': vqDone(x); break; case 'give': giveAsk(x); break; case 'order': setOrder(UI.arg, x); break; case 'buy': buyItem(x, +y); break; case 'wbuy': buyWeapon(x); break; case 'wset': setWeapon(x); break; case 'wcycle': cycleWeapon(); break;
     case 'wake': wake(UI.arg); break; case 'go': travel(x); break;
     case 'wipe': UI.open('wipe', 1); break;
     case 'wipeyes': try { localStorage.removeItem(SAVE_KEY); } catch (e) { } UI.close(); newGame((Math.random() * 1e9) | 0); break;
@@ -3545,6 +3551,94 @@ function rushTick(m, dt) {
   if (!b || b.dead) { if (m.done) return; m.rw -= dt; if (m.rw <= 0 && m.rq.length) rushNext(m); return; }
   if (m.veins && b.k === 'boss3') { const left = m.veins.filter(v => !v.dead).length; if (4 - left > m.cut) { m.cut = 4 - left; G.shake = .4; sfx('level'); if (left) { banner('VEIN CUT ' + m.cut + '/4', 'The Heart shudders'); for (let i = 0; i < 2; i++) { const a = rnd(6.28), q = spawnMob(m, pick(POOL[3]), b.x + Math.cos(a) * 40, b.y + Math.sin(a) * 30, { wasHit: true, nodrop: true }); burst(q.x, q.y - 4, ['#6f4a9c', '#3a2548'], 10, 50); } } else { b.shield = false; banner('THE HEART IS BARE', 'Now it can be hurt'); } } }
 }
+
+// ---- 63-deepen.js
+// Deepening pass 2: hearts and food, five different wonder trials, wonders that gate progress, villager questlines.
+// ---------- hearts: they mend by the Hearth, or with food ----------
+function inHearthLight() { const h = G.builds.find(b => b.k === 'hearth'), p = G.p; return G.map === G.over && h && Math.hypot(p.x - h.x, p.y - h.y) < 7.5 * TS; }
+// ---------- wonders gate progress ----------
+const wondersNear = () => G.plots.filter(p => p.feat && p.feat.k === 'wonder' && p.ring <= 2).length;
+const outerNeed = () => Math.min(2, wondersNear());
+function canKindle(p) {
+  if (!p || p.owned) return false; if (p.ring >= 3 && st('wonders') < outerNeed()) return false;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const x = p.px + dx, y = p.py + dy; return x >= 0 && y >= 0 && x < GRID && y < GRID && G.plots[y * GRID + x].owned; });
+}
+function plotCost() { const n = st('plots'); let c = 20 + n * 38 + n * n * 13; if (has('kindler')) c *= .75; return Math.round(c / 5) * 5; }
+function upTier(b) { const t = (b.tier || 1) + 1, need = t === 2 ? 1 : 3; if (TIER_COST[t] && st('wonders') < need) { toast('tome', 0, 'Tier ' + t + ' needs ' + need + ' wonder' + (need > 1 ? 's' : '') + ' awake. The old crafts come back as the land remembers them.'); sfx('nope'); return; } upTier0(b); }
+// ---------- five wonder trials ----------
+const TRIAL_KIND = { elder: 'protect', spire: 'relight', colossus: 'duel', forge: 'stoke', lily: 'petals' };
+const TRIAL_TXT = { protect: ['THE GLOOM COMES FOR THE TREE', 'They will gnaw at it. Do not let them reach the bark'], relight: ['THE LAMPS MUST HOLD', 'Wraiths will snuff the four braziers. Keep at least two lit'], duel: ['SOMETHING GUARDS IT', 'Bring down the guardian'], stoke: ['THE FORGE IS COLD', 'Strike the anvil to raise the heat. It cools fast, and you will not be left alone'], petals: ['THE BUD SCATTERS ITS LIGHT', 'Gather every petal before they fade'] };
+function wake(e) {
+  const w = WONDERS[e.id]; if (st('w_' + e.id) || G.trial) { sfx('nope'); return; }
+  if (!st('wp_' + e.id)) { if (!canAfford(w.cost)) { sfx('nope'); return; } pay(w.cost); bump('wp_' + e.id); }
+  const kind = TRIAL_KIND[e.id], m = G.over, T = G.trial = { e, kind, sp: 1, t: 50, own: [] }, free = (x, y) => { const i = y * WORLD + x, t = m.tiles[i]; return (t === T_LAND || t === T_GRASS) && !m.occ[i]; };
+  if (kind === 'protect') T.hurt = 0;
+  if (kind === 'relight') { T.t = 45; T.lamps = []; for (const [dx, dy] of [[-3, -2], [3, -2], [-3, 2], [3, 2], [0, 3], [0, -3]]) if (T.lamps.length < 4 && free(e.tx + dx, e.ty + dy)) { const l = put(m, { t: 'pillar', kind: 'sunlamp', lit: true }, e.tx + dx, e.ty + dy); T.lamps.push(l); T.own.push(l); } }
+  if (kind === 'duel') { const pool = BIOME_MOBS[plotAt(e.tx, e.ty).biome].filter(k => MOBS[k].dmg), g = T.g = spawnMob(m, pool.length ? pick(pool) : 'gloomling', e.x, e.y + 44, { wasHit: true, trial: 1, guard: true }); g.elite = true; g.hp *= 14; g.mhp = g.hp; T.zt = 3; }
+  if (kind === 'stoke') T.heat = 0;
+  if (kind === 'petals') { T.t = 42; T.pet = []; for (let i = 0; i < 60 && T.pet.length < 8; i++) { const x = e.tx + rint(-5, 5), y = e.ty + rint(-5, 5); if (free(x, y) && Math.hypot(x - e.tx, y - e.ty) > 2 && plotAt(x, y) && plotAt(x, y).owned) T.pet.push({ x: x * TS + 8, y: y * TS + 8 }); } T.n = T.pet.length; }
+  UI.close(); banner(TRIAL_TXT[kind][0], TRIAL_TXT[kind][1]); sfx('nope'); sfx('blaze'); G.shake = .5;
+}
+function endTrial(win, msg) {
+  const T = G.trial, m = G.over; if (!T) return; G.trial = null; $('boss').style.display = 'none';
+  for (const o of m.ents) if (o.trial && !o.dead) { kill(m, o); burst(o.x, o.y - 5, ['#6f4a9c', '#f2c14e'], 10, 60); } for (const o of T.own) if (!o.dead) kill(m, o);
+  if (win) finishWake(T.e); else { toast('tome', 0, msg || (WONDERS[T.e.id].n + ' dims again. Return and try once more, at no cost.')); sfx('nope'); }
+}
+function tickTrial(dt) {
+  const T = G.trial; if (!T) return; const e = T.e, p = G.p, m = G.over, name = WONDERS[e.id].n;
+  if (G.map !== m || Math.hypot(p.x - e.x, p.y - e.y) > 260) return endTrial(false);
+  const bar = (txt, f) => { $('boss').style.display = 'block'; $('bossn').textContent = txt; $('bossf').style.width = clamp(f, 0, 1) * 100 + '%'; };
+  const biome = plotAt(e.tx, e.ty).biome, pool = BIOME_MOBS[biome].filter(k => MOBS[k].dmg).concat('gloomling'); let alive = 0; for (const o of m.ents) if (o.trial && !o.dead) alive++;
+  const spawn = (cap, every, ex) => { T.sp -= dt; if (T.sp > 0 || alive >= cap) return null; T.sp = every; const a = rnd(6.28), x = e.x + Math.cos(a) * 110, y = e.y + Math.sin(a) * 90; if (solid(m, Math.floor(x / TS), Math.floor(y / TS))) return null; const q = spawnMob(m, pick(pool), x, y, Object.assign({ wasHit: true, trial: 1, guard: true }, ex)); burst(x, y - 4, ['#6f4a9c', '#3a2548'], 12, 50); return q; };
+  if (Math.random() < dt * 14) { const a = rnd(6.28); G.fx.push({ x: e.x + Math.cos(a) * 30, y: e.y - 24 + Math.sin(a) * 30, vx: -Math.cos(a) * 30, vy: -Math.sin(a) * 30, life: .9, col: pick(['#f2c14e', '#ffe9a6', '#9be3e8']), g: 0, sz: 2 }); }
+  if (T.kind === 'protect') { // they walk past you to the tree; kill them before they get there
+    T.t -= dt; const q = spawn(9, 1.7, {}); if (q) q.ctl = (o, dt2) => { o.tm += dt2; o.hit -= dt2; const dx = e.x - o.x, dy = e.y - 10 - o.y, d = Math.hypot(dx, dy) || 1; if (d > 30) { moveEnt(o, dx / d * MOBS[o.k].spd * 1.15 * dt2, dy / d * MOBS[o.k].spd * 1.15 * dt2, m, 4); o.face = dx > 0 ? 1 : -1; } else { T.hurt += 7 * dt2; if (Math.random() < .2) G.fx.push({ x: o.x, y: o.y - 6, vx: rnd(-20, 20), vy: -20, life: .3, col: '#8a5a3c', g: 40, sz: 2 }); } };
+    bar(name + ': bark ' + Math.max(0, Math.round(100 - T.hurt)) + '%   ' + Math.ceil(T.t) + 's', 1 - T.hurt / 100); if (T.hurt >= 100) return endTrial(false, 'They got through the bark. ' + name + ' dims. Try again, at no cost.'); if (T.t <= 0) return endTrial(true);
+  } else if (T.kind === 'relight') { // wraiths ignore you and go for the lamps; relight what they snuff
+    const lit = T.lamps.filter(l => l.lit).length; if (lit >= 2) T.t -= dt; const q = spawn(5, 2.6, {}); if (q) q.ctl = (o, dt2) => { o.tm += dt2; o.hit -= dt2; let best = null, bd = 1e9; for (const l of T.lamps) if (l.lit) { const d = Math.hypot(l.x - o.x, l.y - o.y); if (d < bd) { bd = d; best = l; } } if (!best) return; const dx = best.x - o.x, dy = best.y - 6 - o.y, d = Math.hypot(dx, dy) || 1; if (d > 14) { o.ch = 0; o.x += dx / d * 34 * dt2; o.y += dy / d * 34 * dt2; o.face = dx > 0 ? 1 : -1; } else if ((o.ch = (o.ch || 0) + dt2) < 1.3) { if (Math.random() < .4) G.fx.push({ x: best.x + rnd(-5, 5), y: best.y - 12, vx: (o.x - best.x) * 2, vy: (o.y - best.y) * 2, life: .3, col: '#9be3e8', g: 0, sz: 2 }); } else { o.ch = 0; best.lit = false; burst(best.x, best.y - 10, ['#1a1423', '#9be3e8'], 12, 60); sfx('nope'); } };
+    bar(name + ': ' + lit + '/4 lit   ' + Math.ceil(T.t) + 's' + (!lit ? '  ALL OUT: RELIGHT ONE' : lit < 2 ? '  (stalled)' : ''), 1 - T.t / 45); T.dk = lit ? 0 : (T.dk || 0) + dt; if (T.dk > 4) return endTrial(false, 'Every brazier stayed out too long. ' + name + ' dims. Try again, at no cost.'); if (T.t <= 0) return endTrial(true);
+  } else if (T.kind === 'duel') { // one guardian, far tougher than anything outside, and the ground strikes at you while you fight
+    const g = T.g; if (g.dead) return endTrial(true); T.zt -= dt; if (T.zt <= 0) { T.zt = 3.2; for (let i = 0; i < 3; i++) zone(m, p.x + rnd(-30, 30), p.y - 4 + rnd(-30, 30), 22, .9 + i * .25, mdmg(2)); }
+    bar('Guardian of ' + name, g.hp / g.mhp);
+  } else if (T.kind === 'stoke') { // heat comes from hammering the anvil and bleeds away while you are fighting
+    T.heat = Math.max(0, T.heat - 3.6 * dt); spawn(5, 2.8, {}); bar(name + ': heat ' + Math.round(T.heat) + '%', T.heat / 100); if (T.heat >= 100) return endTrial(true);
+  } else if (T.kind === 'petals') { // a race across the plot with toads underfoot
+    T.t -= dt; spawn(4, 3, {}); for (const q of T.pet) { if (Math.random() < .5) G.fx.push({ x: q.x + rnd(-4, 4), y: q.y - 4 + rnd(-4, 4), vx: 0, vy: -12, life: .35, col: pick(['#e79ac0', '#ffffff', '#f2c14e']), g: 0, sz: 2 }); if (Math.hypot(p.x - q.x, p.y - 4 - q.y) < 13) { q.got = 1; sfx('chest'); note(T.n - T.pet.length + 1); burst(q.x, q.y - 4, ['#e79ac0', '#ffffff'], 12, 60); } } T.pet = T.pet.filter(q => !q.got);
+    bar(name + ': petals ' + (T.n - T.pet.length) + '/' + T.n + '   ' + Math.ceil(T.t) + 's', (T.n - T.pet.length) / T.n); if (!T.pet.length) return endTrial(true); if (T.t <= 0) return endTrial(false, 'The petals faded. ' + name + ' dims. Try again, at no cost.');
+  }
+}
+function stokeForge(e) { const T = G.trial, p = G.p; p.swing = .2; p.cd = .26; p.tool = 'pick'; T.heat = Math.min(100, T.heat + 7); sfx('chop'); burst(e.x, e.y - 14, ['#f2c14e', '#e58b3a', '#ffffff'], 6, 70); G.shake = Math.max(G.shake, .08); if (T.heat >= 100) endTrial(true); }
+// ---------- villager questlines: after the first favour, two more things each, and a keepsake at the end ----------
+const CHAIN = {
+  tallow: [['abs', 'tiers', 3, 'Raise three buildings to tier 2. I want to hear real work.'], ['give', { ironbar: 12, glass: 6 }, 'Iron and glass, for a workshop with windows.']],
+  marrow: [['delta', 'meals', 8, 'Eat eight proper meals. I can tell when you have not.'], ['give', { pie: 3, stew: 3 }, 'Three pies and three stews, for a table with more than one chair.']],
+  ashby: [['delta', 'kills', 30, 'Put thirty of them down. A blade wants using.'], ['delta', 'elites', 3, 'Three Greater ones. Then I will believe the edge is good.']],
+  juniper: [['abs', 'wonders', 1, 'Wake one of the old wonders. The soil is waiting for it.'], ['abs', 'museum', 15, 'Fifteen things on display in a Museum, so the seeds are written down somewhere.']],
+  pip: [['delta', 'trades', 2, 'Buy twice from the wandering trader. I want to know what she charges.'], ['delta', 'glints', 3, 'Catch three Glints. Do not ask why.']],
+  wren: [['delta', 'fish', 8, 'Eight fish, caught not bought.'], ['delta', 'digs', 5, 'Dig up five buried caches. The river leaves things.']],
+  bell: [['have', 'lamp', 6, 'Six Lamp Posts standing at once. A proper round.'], ['abs', 'tides', 1, 'See a Gloom tide through to dawn. Then you will know why I light them.']],
+  quill: [['abs', 'pages', 6, 'Find six of the wax pages. I am missing the middle.'], ['abs', 'puzzles', 4, 'Solve four shrines. Somebody built them to be read.']]
+};
+const KEEP = { tallow: ['pick', 10, "Carpenter's Rule", '+10% gathering'], marrow: ['hp', 1, "Marrow's Ladle", '+1 heart'], ashby: ['dmg', 8, "Ashby's Whetstone", '+8% damage'], juniper: ['glow', 10, "Juniper's Seedbag", '+10% Glow'], pip: ['dash', 10, "Peddler's Boots", 'dash recovers 10% faster'], wren: ['crit', 5, "Wren's Lure", '+5% critical chance'], bell: ['light', 16, "Old Bell's Wick", '+16 lantern reach'], quill: ['xp', 10, "Quill's Primer", '+10% experience'] };
+const keepBonus = stat => { let v = 0; for (const id in KEEP) if (KEEP[id][0] === stat && st('vq_' + id) >= 2) v += KEEP[id][1]; return v; };
+function vqStep(id) { return helped(id) && CHAIN[id] ? CHAIN[id][st('vq_' + id)] : null; }
+function vqProg(id, s) {
+  if (s[0] === 'abs') return [st(s[1]), s[2]]; if (s[0] === 'have') return [G.builds.filter(b => b.k === s[1]).length, s[2]]; if (s[0] === 'give') return [canAfford(s[1]) ? 1 : 0, 1];
+  const k = 'vb_' + id; if (G.stats[k] === undefined) G.stats[k] = st(s[1]); return [st(s[1]) - G.stats[k], s[2]];
+}
+function vqDone(id) {
+  const s = vqStep(id); if (!s) return; const [c, n] = vqProg(id, s); if (c < n) { sfx('nope'); return; } if (s[0] === 'give') pay(s[1]);
+  bump('vq_' + id); delete G.stats['vb_' + id]; bump('favours'); { const nx = vqStep(id); if (nx) vqProg(id, nx); } sfx('level'); gainXP(120); const f = FOLK[id];
+  if (st('vq_' + id) >= 2) { banner(KEEP[id][2].toUpperCase(), f.n + "'s keepsake: " + KEEP[id][3] + ', for good'); giveTrinket(dtier()); G.p.hp = maxHP(); } else { G.p.sp++; G.glow += 150; banner(f.n.toUpperCase() + ' NODS', 'A skill point, and 150 Glow'); }
+  UI.dirty = true;
+}
+function vqHTML(id) {
+  if (!helped(id) || !CHAIN[id]) return ''; const s = vqStep(id), f = FOLK[id], k = KEEP[id];
+  if (!s) return `<hr><b>${k[2]}</b> <small>${f.n}'s keepsake: ${k[3]}, for good.</small>`;
+  const [c, n] = vqProg(id, s), ok = c >= n, n2 = st('vq_' + id);
+  return `<hr><b>What ${f.n} wants next</b> <small>${n2 + 1} of 2</small><p><i>"${s[3]}"</i></p>` + (s[0] === 'give' ? costHTML(s[1]) : `<span class="cost ${ok ? '' : 'no'}">${Math.min(c, n)}/${n}</span>`) + ` <button data-act="vq:${id}" ${ok ? '' : 'disabled'}>${s[0] === 'give' ? 'Give' : 'Tell ' + f.n}</button><p class="dim">${n2 ? 'Reward: ' + k[2] + ' (' + k[3] + ') and a trinket' : 'Reward: a skill point and 150 Glow'}</p>`;
+}
+FEATS.push(['favour8', 'Good Neighbour', 'Finish a second favour for 4 villagers', () => [st('favours'), 4], 400], ['keepall', 'Kept', 'Earn all eight keepsakes', () => [Object.keys(KEEP).filter(id => st('vq_' + id) >= 2).length, 8], 3000]);
 
 // ---- 70-audio.js
 // Sound: every effect and the lofi loop are synthesised, no audio files.
@@ -3736,6 +3830,7 @@ const HOWTO = [
   ['Light the land', 'The dark around you is the Gloom. Earn <b>Glow</b>, then click a dark plot next to your land to <b>kindle</b> it. New land brings new resources, villagers, shrines and doors.'],
   ['Build', '<b>B</b> opens the build menu. Workbenches, kilns and gardens turn what you gather into what you need. Buildings in lamplight work faster.'],
   ['Night', 'After dark the Gloom comes for whatever is not in the light. Stay near the <b>Hearth</b> or a <b>Lamp Post</b> and nothing will touch you. Every third night a Gloom tide ignores the light.'],
+  ['Hearts', 'Hearts mend only by the Hearth, or when you eat (<b>F</b>). Berries will do at first; cooked meals do far more. Pack food before you go far.'],
   ['Doors', 'Every door leads to a place with its own rules: one is about fire, one about digging, one about not being seen. Falling in one costs half of what you found on that visit, nothing more.'],
   ['Good to know', '<b>Esc</b> pauses. <b>H</b> is your journal, <b>I</b> your bag, <b>K</b> your skills, <b>T</b> gathers on its own. The game saves by itself; the title screen can copy your save out.']];
 function showHow() { $('howtxt').innerHTML = HOWTO.map(([a, b]) => `<p><b>${a}.</b> ${b}</p>`).join(''); $('howto').style.display = 'flex'; if (G && G.p && !G.paused) { G.paused = true; G.howP = 1; INP.k = {}; INP.down = false; } }

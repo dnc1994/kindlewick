@@ -27,7 +27,7 @@ const TNOUN = ['Charm', 'Ring', 'Bell', 'Thimble', 'Button', 'Feather', 'Pebble'
 const BUFFS = { swift: ['Swift', 'speed', 20], lucky: ['Lucky', 'loot', 25], mighty: ['Mighty', 'dmg', 30] };
 function tk(stat) { // total bonus from equipped trinkets and meal buffs
   let v = 0; for (const t of G.p.trinkets || []) if (t.e) for (const [s, n] of t.m) if (s === stat) v += n;
-  v += rankBonus(stat) + boonBonus(stat) + m3Bonus(stat);
+  v += rankBonus(stat) + boonBonus(stat) + m3Bonus(stat) + keepBonus(stat);
   if (G.buffs) for (const b in G.buffs) if (BUFFS[b][1] === stat && G.buffs[b] > G.time) v += BUFFS[b][2];
   return v;
 }
@@ -83,7 +83,7 @@ function m2Hurt() {
 // ---------- building tiers, overclock, supply chains ----------
 const TIER_COST = [null, null, { brick: 10, gear: 4, cloth: 4 }, { goldbar: 8, lens: 2, glowstone: 2, bread: 6 }];
 const tierable = b => WORKS[BUILD[b.k].kind] && b.k !== 'hearth';
-function upTier(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
+function upTier0(b) { const t = (b.tier || 1) + 1, c = TIER_COST[t]; if (!c || !canAfford(c)) { sfx('nope'); return; } pay(c); b.tier = t; bump('tiers'); if (t === 3) bump('tier3'); sfx('level'); burst(b.x, b.y - 10, ['#f2c14e', '#ffe9a6', '#ffffff'], 24, 90); banner(BUILD[b.k].n.toUpperCase() + ' TIER ' + t, '+40% speed'); }
 function overclock(b) { if (!has('overclock') || (b.ocd || 0) > G.time) { sfx('nope'); return; } b.oc = G.time + 15; b.ocd = G.time + 75; sfx('blaze'); burst(b.x, b.y - 10, ['#e58b3a', '#f2c14e'], 20, 80); }
 const buildSpeed = b => (1 + .4 * ((b.tier || 1) - 1)) * ((b.oc || 0) > G.time ? 3 : 1) * (blazing() && has('storm') && (b.k === 'wispnest' || b.k === 'delver') ? 4 : 1) * ((G.festT || 0) > G.time ? 2 : 1);
 function supply(k, to, depth) { // a standing order is short of k: ask another staffed, idle workshop to make it

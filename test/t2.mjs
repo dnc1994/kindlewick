@@ -1,5 +1,6 @@
 export default async (page, shot) => {
   await page.click('#tnew'); await page.waitForTimeout(600);
+  await page.waitForTimeout(600); await page.evaluate(() => { G.stats.wonders = 2; }); // lift the outer-land gate so the old plot-buying steps still reach every plot
   const ev = (f, a) => page.evaluate(f, a);
   const step = (sec) => ev((sec) => { for (let i = 0; i < sec * 20; i++) update(.05); }, sec);
   const log = async (l, f) => console.log(l, JSON.stringify(await ev(f)));

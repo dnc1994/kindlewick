@@ -68,7 +68,9 @@ function questHTML() {
   if (G.tide) L.push('<div><b style="color:#e0584e">Gloom tide</b><small>Hold until dawn</small></div>');
   if (st('tideChest') > 0) L.push('<div><b style="color:#9be3e8">Tide chest</b><small>Washed up beside the Hearth. Go and open it.</small></div>');
   if (G.trial) L.push('<div><b style="color:#e0584e">Wonder trial</b><small>Stay close and hold them off</small></div>');
-  let n = 0; for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
+  if (st('wonders') < outerNeed() && st('plots') >= 6) L.push(`<div><b style="color:#f2c14e">The outer lands</b> <span class="dim">${st('wonders')}/${outerNeed()}</span><small>They will not kindle until that many wonders are awake.</small></div>`);
+  let n = 0; for (const id in FOLK) { const s = n < 3 && vqStep(id); if (s) { const [c, q] = vqProg(id, s); n++; L.push(`<div><b style="color:${c >= q ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n}</b> <span class="dim">${Math.min(c, q)}/${q}</span><small>${s[3]}</small></div>`); } }
+  for (const id in FOLK) if (met(id) && !helped(id) && n < 3) { n++; const a = FOLK[id].ask, ok = canAfford(a); L.push(`<div><b style="color:${ok ? 'var(--green,#8fd06a)' : '#e79ac0'}">${FOLK[id].n} asks</b>${ok ? ' <span class="dim">ready to give</span>' : ''}<br>` + Object.keys(a).map(i => `${img(i, 's')}<span class="${count(i) >= a[i] ? '' : 'dim'}">${Math.min(count(i), a[i])}/${a[i]}</span>`).join(' ') + '</div>'); }
   return L.join('');
 }
 // ---------- overworld shrines that replace the push-stone ones: catch the wisp, the night bloom, the cold ring ----------
