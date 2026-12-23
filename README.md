@@ -47,4 +47,6 @@ that no realm uses now, and small Pit and Well branches in `47` and `52`. Removi
 was left for after the first outside playtest.
 
 ## Licence
+Code: MIT (`LICENSE`).
+
 Font: Jersey 15, SIL Open Font License 1.1 (`assets/jersey-15-LICENSE.txt`).
